@@ -1,5 +1,6 @@
 'use client';
 
+// Nipah Satay Kitchen Display System - Versi Asal Stabil (Reverted)
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   Flame, 
