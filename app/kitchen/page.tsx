@@ -211,7 +211,8 @@ export default function KitchenKdsPage() {
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    setIslandExpanded(false);
+    setTimeout(() => setToastMessage(null), 3200);
   };
 
   // Fetch orders and dynamic stations
@@ -280,7 +281,10 @@ export default function KitchenKdsPage() {
     });
     saveStruckItems(cleaned);
 
-    showToast(`🔔 Tiket #${targetOrder.orderNumber} telah di-BUMP (Order Up)!`);
+    const cleanNum = targetOrder.orderNumber.startsWith('#')
+      ? targetOrder.orderNumber
+      : `#${targetOrder.orderNumber}`;
+    showToast(`Tiket ${cleanNum} telah di-BUMP (Order Up)!`);
 
     // Sync to API & DB
     try {
@@ -406,19 +410,30 @@ export default function KitchenKdsPage() {
 
   return (
     <div className="space-y-3 pb-16 text-stone-100 max-w-[1600px] mx-auto relative">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-gradient-to-r from-orange-600 to-amber-600 text-white px-5 py-2.5 rounded-full shadow-2xl font-extrabold text-xs sm:text-sm flex items-center gap-2 border border-orange-400 animate-bounce">
-          <Bell className="w-4 h-4" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* ======================================================== */}
       {/* 1. DYNAMIC ISLAND MORPH (KDS Command Capsule)            */}
       {/* ======================================================== */}
       <div className="sticky top-1 sm:top-2 z-40 mx-auto w-full max-w-4xl transition-all duration-300 ease-in-out px-1 sm:px-0">
-        {!islandExpanded ? (
+        {toastMessage ? (
+          /* ---------------------------------------------------- */
+          /* DYNAMIC ISLAND TOAST MORPH (Notification Alert Pill) */
+          /* ---------------------------------------------------- */
+          <div
+            className="bg-gradient-to-r from-orange-600 via-amber-600 to-orange-600 border border-orange-300/80 rounded-full px-4 py-2 sm:py-2.5 shadow-[0_10px_35px_rgba(234,88,12,0.65)] flex items-center justify-between gap-3 select-none animate-fadeIn transition-all"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center shrink-0 shadow-inner">
+                <Bell className="w-3.5 h-3.5 text-white fill-current animate-bounce" />
+              </div>
+              <span className="font-black text-xs sm:text-sm text-white tracking-wide truncate">
+                {toastMessage}
+              </span>
+            </div>
+            <span className="text-[10px] font-mono font-black uppercase px-2.5 py-0.5 rounded-full bg-black/30 text-white shrink-0 border border-white/20">
+              ✓ BUMPED
+            </span>
+          </div>
+        ) : !islandExpanded ? (
           /* ---------------------------------------------------- */
           /* COLLAPSED DYNAMIC ISLAND CAPSULE                     */
           /* ---------------------------------------------------- */
