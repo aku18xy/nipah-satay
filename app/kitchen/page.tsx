@@ -163,7 +163,6 @@ export default function KitchenKdsPage() {
   const [isDbLive, setIsDbLive] = useState(false);
   const [lastSynced, setLastSynced] = useState<string>('');
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [showPitmasterSummary, setShowPitmasterSummary] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Dynamic Island Morph state: collapsed by default on mobile for maximum ticket visibility
@@ -317,20 +316,41 @@ export default function KitchenKdsPage() {
     }
   };
 
-  // Skewer aggregator for Pitmaster Queue
+  // Skewer aggregator for Pitmaster Queue - sentiasa senaraikan Ayam, Daging, Kambing & Perut
   const skewerSummary = useMemo(() => {
-    return orders.reduce((acc, order) => {
-      if (order.status === 'completed' || order.status === 'cancelled') return acc;
+    const acc: Record<string, number> = {
+      'Sate Ayam': 0,
+      'Sate Daging': 0,
+      'Sate Kambing': 0,
+      'Sate Perut': 0,
+    };
+    orders.forEach((order) => {
+      if (order.status === 'completed' || order.status === 'cancelled') return;
       order.items
-        .filter((i) => i.station === 'grill')
+        .filter((i) => i.station === 'grill' || i.station === 'arang')
         .forEach((item) => {
-          acc[item.name] = (acc[item.name] || 0) + item.quantity;
+          let matched = false;
+          for (const key of ['Sate Ayam', 'Sate Daging', 'Sate Kambing', 'Sate Perut']) {
+            if (item.name.toLowerCase().includes(key.toLowerCase()) || key.toLowerCase().includes(item.name.toLowerCase())) {
+              acc[key] = (acc[key] || 0) + item.quantity;
+              matched = true;
+              break;
+            }
+          }
+          if (!matched) {
+            acc[item.name] = (acc[item.name] || 0) + item.quantity;
+          }
         });
-      return acc;
-    }, {} as Record<string, number>);
+    });
+    return acc;
   }, [orders]);
 
   const totalGrillSticks = Object.values(skewerSummary).reduce((a, b) => a + b, 0);
+
+  // Semak sama ada stesen Arang atau Semua Stesen sedang dipilih
+  const isGrillStationActive = useMemo(() => {
+    return activeStation === 'all' || activeStation === 'grill' || activeStation === 'arang';
+  }, [activeStation]);
 
   // Filter orders based on activeStation and viewMode
   const activeOrders = useMemo(() => {
@@ -430,22 +450,10 @@ export default function KitchenKdsPage() {
             {/* Center: Live Quick Metrics (Grill Count & Urgent Count) */}
             <div className="flex items-center gap-1.5 overflow-hidden">
               {totalGrillSticks > 0 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowPitmasterSummary(!showPitmasterSummary);
-                  }}
-                  className={`text-[10px] font-black px-2.5 py-1 rounded-full border flex items-center gap-1 shrink-0 transition-all active:scale-95 ${
-                    showPitmasterSummary
-                      ? 'bg-orange-600 border-orange-400 text-white shadow-sm'
-                      : 'bg-amber-950/60 border-amber-700/50 text-amber-300 hover:bg-amber-900/60'
-                  }`}
-                  title="Tekan untuk buka/tutup ringkasan sate atas bara"
-                >
+                <span className="text-[10px] font-black px-2.5 py-1 rounded-full border bg-amber-950/60 border-amber-700/50 text-amber-300 flex items-center gap-1 shrink-0">
                   <Flame className="w-3 h-3 text-orange-400" />
                   <span>{totalGrillSticks} Cucuk</span>
-                </button>
+                </span>
               )}
 
               {urgentOrdersCount > 0 && (
@@ -641,27 +649,6 @@ export default function KitchenKdsPage() {
               </div>
             </div>
 
-            {/* Pitmaster Summary Action */}
-            {totalGrillSticks > 0 && (
-              <div className="pt-1 flex items-center justify-between border-t border-stone-850/80">
-                <span className="text-xs text-stone-400">
-                  Antrian Sate Aktif: <strong className="text-orange-400">{totalGrillSticks} Cucuk</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowPitmasterSummary(!showPitmasterSummary)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
-                    showPitmasterSummary
-                      ? 'bg-amber-950/50 border-amber-600/60 text-amber-300'
-                      : 'bg-stone-900 border-stone-800 text-stone-400'
-                  }`}
-                >
-                  <Flame className="w-3.5 h-3.5 text-orange-400" />
-                  <span>{showPitmasterSummary ? 'Sembunyi Queue' : 'Buka Queue Sate'}</span>
-                </button>
-              </div>
-            )}
-
             {/* Bottom Grabber / Collapse Bar */}
             <div
               onClick={() => setIslandExpanded(false)}
@@ -677,7 +664,7 @@ export default function KitchenKdsPage() {
       {/* ======================================================== */}
       {/* 2. PITMASTER QUEUE AGGREGATE BANNER (SATE BAKAR LIVE)    */}
       {/* ======================================================== */}
-      {showPitmasterSummary && totalGrillSticks > 0 && (activeStation === 'all' || activeStation === 'grill') && (
+      {isGrillStationActive && (
         <div className="bg-[#14110e] border border-orange-700/50 p-4 rounded-3xl shadow-xl space-y-2.5 animate-fadeIn">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -698,14 +685,16 @@ export default function KitchenKdsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 pt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
             {Object.entries(skewerSummary).map(([name, count]) => (
               <div
                 key={name}
                 className="bg-stone-900/90 border border-stone-800 p-2.5 rounded-2xl flex items-center justify-between"
               >
                 <span className="text-xs font-bold text-stone-200 truncate pr-1">{name}</span>
-                <span className="font-mono text-base font-black text-orange-400 bg-black/40 px-2 py-0.5 rounded-lg shrink-0">
+                <span className={`font-mono text-base font-black px-2 py-0.5 rounded-lg shrink-0 ${
+                  count > 0 ? 'text-orange-400 bg-black/40' : 'text-stone-600 bg-black/20'
+                }`}>
                   {count}
                 </span>
               </div>
