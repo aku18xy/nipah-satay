@@ -9,7 +9,6 @@ import {
   AlertTriangle, 
   Volume2, 
   VolumeX,
-  RotateCcw,
   Coffee,
   Check,
   Database,
@@ -318,15 +317,6 @@ export default function KitchenKdsPage() {
     }
   };
 
-  // Reset all struck tickets
-  const handleResetStruckTickets = () => {
-    if (confirm('Tetapkan semula semua tanda (strike) pada tiket dapur?')) {
-      saveStruckItems({});
-      if (soundEnabled) playAudioTone('reset');
-      showToast('🔄 Semua tanda tiket telah di-reset');
-    }
-  };
-
   // Skewer aggregator for Pitmaster Queue
   const skewerSummary = useMemo(() => {
     return orders.reduce((acc, order) => {
@@ -590,17 +580,6 @@ export default function KitchenKdsPage() {
                   <span>Selesai ({orders.filter((o) => o.status === 'completed').length})</span>
                 </button>
               </div>
-
-              {/* Reset Tickets Button */}
-              <button
-                type="button"
-                onClick={handleResetStruckTickets}
-                className="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-850 text-stone-400 hover:text-white border border-stone-800 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all shrink-0"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span className="hidden sm:inline">Reset Tanda</span>
-                <span className="sm:hidden">Reset</span>
-              </button>
             </div>
 
             {/* Station Filter Pills */}
