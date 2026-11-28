@@ -1016,22 +1016,21 @@ export default function PosPage() {
                 <span className="truncate">{islandNotification}</span>
               </div>
             ) : (
-              /* Island Asal: [ ← Meja ] [ 🍽️ Meja M-04 ] [ 🔥 Semua (59) ] */
+              /* Island Asal: [ ← ] [ 🍽️ Meja M-04 / 🛍️ Bungkus ] */
               <div className="dynamic-island-top w-full rounded-full px-3.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2 shadow-2xl transition-all duration-300">
-                {/* Kiri: Butang Kembali ke Meja */}
+                {/* Kiri: Butang Kembali ke Meja (Arrow Sahaja) */}
                 <button
                   type="button"
                   onClick={() => setPosView('tables')}
-                  className="px-3 py-1.5 rounded-full neu-btn text-stone-200 text-xs font-bold flex items-center gap-1.5 active:scale-95 shrink-0 cursor-pointer hover:text-white transition-all"
+                  className="p-2 rounded-full neu-btn text-stone-200 text-xs font-bold flex items-center justify-center active:scale-95 shrink-0 cursor-pointer hover:text-white transition-all"
                   title="Kembali ke Senarai Meja"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Meja</span>
+                  <ArrowLeft className="w-4 h-4" />
                 </button>
 
                 {/* Tengah: Lencana Nombor Meja / Bungkus */}
                 <div
-                  className="px-3.5 py-1.5 rounded-full neu-inset-sm text-xs sm:text-sm font-black text-white flex items-center gap-2 min-w-0"
+                  className="px-4 py-1.5 rounded-full neu-inset-sm text-xs sm:text-sm font-black text-white flex items-center justify-center gap-2 min-w-0"
                 >
                   <span className="text-orange-500 text-sm">
                     {orderType === 'dine_in' ? '🍽️' : '🛍️'}
@@ -1047,12 +1046,8 @@ export default function PosPage() {
                   )}
                 </div>
 
-                {/* Kanan: Kategori Aktif (Semua / Sate / dll) */}
-                <div className="px-3 py-1.5 rounded-full neu-inset-sm text-xs font-bold text-stone-300 flex items-center gap-1.5 shrink-0">
-                  <span className="text-sm">{currentCategoryObj.icon}</span>
-                  <span className="text-orange-400 font-black">{currentCategoryObj.label}</span>
-                  <span className="text-xs text-stone-400 font-mono">({filteredMenu.length})</span>
-                </div>
+                {/* Pengimbang Kanan (Spacer Halimunan) */}
+                <div className="w-8 h-8 shrink-0" aria-hidden="true" />
               </div>
             )}
           </div>
