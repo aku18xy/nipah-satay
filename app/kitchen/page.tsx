@@ -397,7 +397,7 @@ export default function KitchenKdsPage() {
   // Active Station Metadata
   const activeStationObj = useMemo(() => {
     if (activeStation === 'all') {
-      return { id: 'all', name: 'Semua Stesen', label: 'SEMUA', icon: '🍽️' };
+      return { id: 'all', name: 'Semua', label: 'SEMUA', icon: '🍽️' };
     }
     const found = stations.find((s) => s.id === activeStation);
     return found || { id: activeStation, name: activeStation, label: activeStation.toUpperCase(), icon: '🍳' };
@@ -612,7 +612,7 @@ export default function KitchenKdsPage() {
                 </span>
               </div>
               <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                {/* Semua Stesen Button */}
+                {/* Semua Button */}
                 <button
                   type="button"
                   onClick={() => {
@@ -626,7 +626,7 @@ export default function KitchenKdsPage() {
                   }`}
                 >
                   <span>🍽️</span>
-                  <span>Semua Stesen</span>
+                  <span>Semua</span>
                   <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/40 text-stone-200">
                     {stationCounts.all || 0}
                   </span>
