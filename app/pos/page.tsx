@@ -181,6 +181,7 @@ export default function PosPage() {
   const [cart, setCart] = useState<OrderItem[]>([]);
   const [liveOrders, setLiveOrders] = useState<Order[]>(INITIAL_ORDERS);
   const [cartModalOpen, setCartModalOpen] = useState(false);
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [selectedDetailOrder, setSelectedDetailOrder] = useState<Order | null>(null);
 
   // Modal Bayaran Bil Meja (Bila Selesai Makan)
@@ -225,10 +226,14 @@ export default function PosPage() {
     return () => clearInterval(interval);
   }, [fetchOrders, fetchMenuData]);
 
-  // Semak pesanan aktif meja yang dipilih
-  const activeTableOrder = liveOrders.find(
-    (o) => o.type === 'dine_in' && o.tableNumber === tableNumber && !o.isPaid && o.status !== 'cancelled'
-  );
+  // Semak pesanan aktif semasa:
+  // - Bagi 'dine_in': Semak meja semasa
+  // - Bagi 'takeaway': Hanya aktif jika pengguna memilih pesanan bungkus sedia ada untuk 'Tambah Menu'
+  const activeTableOrder = orderType === 'dine_in'
+    ? liveOrders.find((o) => o.type === 'dine_in' && o.tableNumber === tableNumber && !o.isPaid && o.status !== 'cancelled')
+    : null;
+
+  const currentActiveOrder = orderType === 'dine_in' ? activeTableOrder : selectedTakeawayOrder;
 
   // Tapis katalog menu mengikut pilihan rotari Radial Thumb Arc
   const filteredMenu = menu.filter((item) => {
@@ -372,7 +377,8 @@ export default function PosPage() {
 
   // 1. MAKAN DULU / BUNGKUS: Hantar Pesanan Baru ke Dapur
   const handleSendToKitchen = async () => {
-    if (cart.length === 0) return;
+    if (cart.length === 0 || isSubmittingOrder) return;
+    setIsSubmittingOrder(true);
 
     try {
       const now = new Date();
@@ -417,13 +423,16 @@ export default function PosPage() {
     } catch (e) {
       console.error('Failed to submit order:', e);
       showToast('Gagal menghantar pesanan ke dapur');
+    } finally {
+      setIsSubmittingOrder(false);
     }
   };
 
   // 2. TAMBAH PESANAN: Tambah Makanan Semasa Sedang Makan / Bungkus
   const handleAppendOrder = async () => {
     const targetOrder = orderType === 'dine_in' ? activeTableOrder : selectedTakeawayOrder;
-    if (!targetOrder || cart.length === 0) return;
+    if (!targetOrder || cart.length === 0 || isSubmittingOrder) return;
+    setIsSubmittingOrder(true);
 
     try {
       const mergedItems = [...targetOrder.items];
@@ -476,6 +485,8 @@ export default function PosPage() {
       setPosView('tables');
     } catch (e) {
       showToast('Gagal menambah pesanan');
+    } finally {
+      setIsSubmittingOrder(false);
     }
   };
 
@@ -1038,10 +1049,10 @@ export default function PosPage() {
                   <span className="truncate">
                     {orderType === 'dine_in' ? (tableNumber === 'VIP' ? 'VIP' : `Meja ${tableNumber}`) : 'Bungkus'}
                   </span>
-                  {activeTableOrder && (
+                  {currentActiveOrder && (
                     <span
                       className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.9)] animate-pulse shrink-0"
-                      title="Ada pesanan sedang makan"
+                      title={orderType === 'dine_in' ? 'Ada pesanan sedang makan' : 'Pesanan bungkus sedia ada'}
                     />
                   )}
                 </div>
@@ -1411,9 +1422,9 @@ export default function PosPage() {
                   {/* Bahagian Kiri: Ikon Beg/Bil & Ringkasan Meja / Troli */}
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white shadow-neu-flat relative transition-all shrink-0 ${
-                      activeTableOrder && cart.length === 0 ? 'neu-btn-emerald' : 'neu-btn-primary'
+                      currentActiveOrder && cart.length === 0 ? 'neu-btn-emerald' : 'neu-btn-primary'
                     }`}>
-                      {activeTableOrder && cart.length === 0 ? <Banknote className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
+                      {currentActiveOrder && cart.length === 0 ? <Banknote className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
                       {cart.length > 0 && (
                         <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-[#181614] shadow animate-bounce">
                           {cart.reduce((a, b) => a + b.quantity, 0)}
@@ -1427,8 +1438,8 @@ export default function PosPage() {
                         <span>•</span>
                         <span className="text-orange-400 font-bold">TROLI</span>
                       </div>
-                      <div className={`font-mono text-xs sm:text-sm font-black truncate ${activeTableOrder && cart.length === 0 ? 'text-emerald-400' : 'text-white'}`}>
-                        RM {(cart.length > 0 ? subtotal : activeTableOrder ? activeTableOrder.total : 0).toFixed(2)}
+                      <div className={`font-mono text-xs sm:text-sm font-black truncate ${currentActiveOrder && cart.length === 0 ? 'text-emerald-400' : 'text-white'}`}>
+                        RM {(cart.length > 0 ? subtotal : currentActiveOrder ? currentActiveOrder.total : 0).toFixed(2)}
                       </div>
                     </div>
                   </div>
@@ -1515,30 +1526,38 @@ export default function PosPage() {
                     <div className="grid grid-cols-2 gap-2 pt-1 border-t border-stone-800/80">
                       <button
                         type="button"
-                        onClick={(activeTableOrder || selectedTakeawayOrder) ? handleAppendOrder : handleSendToKitchen}
-                        className="py-3 rounded-2xl font-black text-xs sm:text-sm neu-btn text-stone-200 active:scale-95 flex items-center justify-center gap-1.5"
+                        disabled={isSubmittingOrder}
+                        onClick={currentActiveOrder ? handleAppendOrder : handleSendToKitchen}
+                        className="py-3 rounded-2xl font-black text-xs sm:text-sm neu-btn text-stone-200 active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Send className="w-4 h-4 text-orange-400" />
-                        <span>{(activeTableOrder || selectedTakeawayOrder) ? 'Hantar Tambahan' : 'Hantar ke Dapur'}</span>
+                        <span>
+                          {isSubmittingOrder
+                            ? 'Menghantar...'
+                            : currentActiveOrder
+                            ? 'Hantar Tambahan'
+                            : 'Hantar ke Dapur'}
+                        </span>
                       </button>
                       <button
                         type="button"
+                        disabled={isSubmittingOrder}
                         onClick={handlePayNowDirectly}
-                        className="py-3 rounded-2xl font-black text-xs sm:text-sm neu-btn-emerald text-white shadow-neu-green active:scale-95 flex items-center justify-center gap-1.5 border border-emerald-400/40"
+                        className="py-3 rounded-2xl font-black text-xs sm:text-sm neu-btn-emerald text-white shadow-neu-green active:scale-95 flex items-center justify-center gap-1.5 border border-emerald-400/40 cursor-pointer disabled:opacity-50"
                       >
                         <Banknote className="w-4 h-4" />
                         <span>{orderType === 'takeaway' ? 'Bayar Terus' : 'Hantar & Bayar'}</span>
                       </button>
                     </div>
-                  ) : activeTableOrder ? (
+                  ) : currentActiveOrder ? (
                     <div className="pt-1">
                       <button
                         type="button"
-                        onClick={() => handleOpenSettleModal(activeTableOrder)}
-                        className="w-full py-3 rounded-2xl font-black text-xs sm:text-sm neu-btn-emerald text-white shadow-neu-green active:scale-95 flex items-center justify-center gap-1.5 border border-emerald-400/40"
+                        onClick={() => handleOpenSettleModal(currentActiveOrder)}
+                        className="w-full py-3 rounded-2xl font-black text-xs sm:text-sm neu-btn-emerald text-white shadow-neu-green active:scale-95 flex items-center justify-center gap-1.5 border border-emerald-400/40 cursor-pointer"
                       >
                         <Banknote className="w-4 h-4" />
-                        <span>Kira Bil RM {activeTableOrder.total.toFixed(2)}</span>
+                        <span>Kira Bil RM {currentActiveOrder.total.toFixed(2)}</span>
                       </button>
                     </div>
                   ) : null}
