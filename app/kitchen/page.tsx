@@ -1030,26 +1030,6 @@ export default function KitchenKdsPage() {
                       <span>{formatTimerDisplay(elapsedSeconds)}</span>
                     </div>
                   </div>
-
-                  {/* Sub-header: Fired Category & Server/Customer */}
-                  <div className="flex items-center justify-between text-xs text-stone-400 mt-2 font-medium">
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-lg bg-stone-900 text-stone-300 border border-stone-800 text-[10px] font-bold">
-                        {order.type === 'dine_in' ? 'Fired: Entrées' : 'Fired: Bungkus'}
-                      </span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg ${
-                        order.isPaid
-                          ? 'bg-emerald-950/40 text-emerald-400 border border-emerald-800/40'
-                          : 'bg-amber-950/40 text-amber-400 border border-amber-800/40'
-                      }`}>
-                        {order.isPaid ? 'Lunas' : 'Makan Dulu'}
-                      </span>
-                    </div>
-
-                    <div className="text-[11px] text-stone-400 truncate max-w-[150px]">
-                      Server: <span className="text-stone-200 font-bold">{order.customerName || 'Kasir Kaunter'}</span>
-                    </div>
-                  </div>
                 </div>
 
                 {/* ---------------------------------------------------- */}
