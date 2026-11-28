@@ -775,7 +775,7 @@ export default function KitchenKdsPage() {
                       <span className="font-bold text-xs px-2.5 py-1 rounded-xl bg-stone-900 border border-stone-800 text-stone-200 truncate">
                         {order.type === 'dine_in'
                           ? `TBL ${order.tableNumber || '1'} (Dine-In)`
-                          : 'BUNGKUS (Takeaway)'}
+                          : 'BUNGKUS'}
                       </span>
                     </div>
 
