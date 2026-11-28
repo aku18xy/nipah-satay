@@ -447,15 +447,8 @@ export default function KitchenKdsPage() {
               </span>
             </div>
 
-            {/* Center: Live Quick Metrics (Grill Count & Urgent Count) */}
+            {/* Center: Live Quick Metrics (Urgent Count) */}
             <div className="flex items-center gap-1.5 overflow-hidden">
-              {totalGrillSticks > 0 && (
-                <span className="text-[10px] font-black px-2.5 py-1 rounded-full border bg-amber-950/60 border-amber-700/50 text-amber-300 flex items-center gap-1 shrink-0">
-                  <Flame className="w-3 h-3 text-orange-400" />
-                  <span>{totalGrillSticks} Cucuk</span>
-                </span>
-              )}
-
               {urgentOrdersCount > 0 && (
                 <span className="text-[10px] font-black px-2 py-1 rounded-full bg-rose-950/90 border border-rose-600/70 text-rose-300 flex items-center gap-1 animate-pulse shrink-0">
                   <Clock className="w-3 h-3 text-rose-400" />
