@@ -39,11 +39,84 @@ const getAudioContext = () => {
   return sharedAudioCtx;
 };
 
-// Audio Synthesizers via Web Audio API (Zero external MP3 dependencies)
+// Pure JavaScript Base64 WAV Dual-Engine Audio Chime (22050Hz, 16-bit PCM)
+let cachedChimeUri: string | null = null;
+function getChimeDataUri(): string {
+  if (cachedChimeUri) return cachedChimeUri;
+  try {
+    const sampleRate = 22050;
+    const duration = 0.55;
+    const totalSamples = Math.floor(sampleRate * duration);
+    const buffer = new ArrayBuffer(44 + totalSamples * 2);
+    const view = new DataView(buffer);
+
+    const writeString = (offset: number, str: string) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    };
+
+    writeString(0, 'RIFF');
+    view.setUint32(4, 36 + totalSamples * 2, true);
+    writeString(8, 'WAVE');
+    writeString(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM format
+    view.setUint16(22, 1, true); // Mono channel
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeString(36, 'data');
+    view.setUint32(40, totalSamples * 2, true);
+
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      let sample = 0;
+      if (t >= 0 && t < 0.22) {
+        sample += 0.35 * Math.sin(2 * Math.PI * 587.33 * t) * Math.exp(-t * 12);
+      }
+      if (t >= 0.1 && t < 0.38) {
+        sample += 0.4 * Math.sin(2 * Math.PI * 880 * t) * Math.exp(-(t - 0.1) * 10);
+      }
+      if (t >= 0.22) {
+        sample += 0.45 * Math.sin(2 * Math.PI * 1174.66 * t) * Math.exp(-(t - 0.22) * 7);
+      }
+      const clamped = Math.max(-1, Math.min(1, sample));
+      view.setInt16(44 + i * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF, true);
+    }
+
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    cachedChimeUri = 'data:audio/wav;base64,' + btoa(binary);
+    return cachedChimeUri;
+  } catch {
+    return '';
+  }
+}
+
+// Audio Synthesizers via Web Audio API + HTML5 Audio Dual Engine
 const playAudioTone = (type: 'strike' | 'bump' | 'reset' | 'new_order') => {
+  // Enjin 1: HTML5 Audio dengan fail WAV terbina
+  if (type === 'new_order') {
+    try {
+      const uri = getChimeDataUri();
+      if (uri) {
+        const audio = new Audio(uri);
+        audio.volume = 0.85;
+        audio.play().catch(() => {});
+      }
+    } catch {}
+  }
+
+  // Enjin 2: Web Audio API Oscillator
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
 
     if (type === 'new_order') {
       // Crisp 3-stage kitchen incoming ticket chime (D5 -> A5 -> D6)
@@ -231,10 +304,9 @@ export default function KitchenKdsPage() {
       if (saved) {
         setStruckItems(JSON.parse(saved));
       }
-      const savedSound = localStorage.getItem('nipah_kds_sound');
-      if (savedSound !== null) {
-        setSoundEnabled(savedSound === 'true');
-      }
+      // Bunyi KDS sentiasa aktif secara lalai (DEFAULT ON) setiap kali refresh
+      setSoundEnabled(true);
+      localStorage.setItem('nipah_kds_sound', 'true');
     } catch {}
   }, []);
 
@@ -259,18 +331,30 @@ export default function KitchenKdsPage() {
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
 
-  // Buka kunci (unlock) Web Audio API pada sentuhan/klik pertama pengguna
+  // Buka kunci (unlock) Web Audio API & HTML5 Audio pada sentuhan/interaksi pertama pengguna
   useEffect(() => {
     const unlockAudio = () => {
-      getAudioContext();
-      window.removeEventListener('pointerdown', unlockAudio);
-      window.removeEventListener('touchstart', unlockAudio);
+      const ctx = getAudioContext();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      try {
+        const uri = getChimeDataUri();
+        if (uri) {
+          const dummy = new Audio(uri);
+          dummy.volume = 0.001;
+          dummy.play().then(() => {
+            dummy.pause();
+            dummy.currentTime = 0;
+          }).catch(() => {});
+        }
+      } catch {}
     };
-    window.addEventListener('pointerdown', unlockAudio);
-    window.addEventListener('touchstart', unlockAudio);
+
+    const events = ['click', 'touchstart', 'touchend', 'pointerdown', 'keydown', 'scroll'];
+    events.forEach((evt) => window.addEventListener(evt, unlockAudio, { once: true, passive: true }));
     return () => {
-      window.removeEventListener('pointerdown', unlockAudio);
-      window.removeEventListener('touchstart', unlockAudio);
+      events.forEach((evt) => window.removeEventListener(evt, unlockAudio));
     };
   }, []);
 
