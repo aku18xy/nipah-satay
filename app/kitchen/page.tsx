@@ -17,7 +17,10 @@ import {
   Utensils,
   Filter,
   History,
-  Undo2
+  Undo2,
+  ChevronDown,
+  ChevronUp,
+  Sparkles
 } from 'lucide-react';
 import { INITIAL_ORDERS, INITIAL_STATIONS } from '@/lib/data';
 import { Order, KitchenStation } from '@/lib/types';
@@ -161,8 +164,11 @@ export default function KitchenKdsPage() {
   const [isDbLive, setIsDbLive] = useState(false);
   const [lastSynced, setLastSynced] = useState<string>('');
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [showPitmasterSummary, setShowPitmasterSummary] = useState(true);
+  const [showPitmasterSummary, setShowPitmasterSummary] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Dynamic Island Morph state: collapsed by default on mobile for maximum ticket visibility
+  const [islandExpanded, setIslandExpanded] = useState(false);
 
   // Live timer tick every second for real-time cooking timer
   const [, setTimerTick] = useState(0);
@@ -171,6 +177,15 @@ export default function KitchenKdsPage() {
       setTimerTick((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(ticker);
+  }, []);
+
+  // Close island on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIslandExpanded(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
   // Tap-to-strike sub-item state (persisted in localStorage)
@@ -365,8 +380,22 @@ export default function KitchenKdsPage() {
     return counts;
   }, [orders]);
 
+  // Active Station Metadata
+  const activeStationObj = useMemo(() => {
+    if (activeStation === 'all') {
+      return { id: 'all', name: 'Semua Stesen', label: 'SEMUA', icon: '🍽️' };
+    }
+    const found = stations.find((s) => s.id === activeStation);
+    return found || { id: activeStation, name: activeStation, label: activeStation.toUpperCase(), icon: '🍳' };
+  }, [activeStation, stations]);
+
+  // Urgent (> 15m) orders count
+  const urgentOrdersCount = useMemo(() => {
+    return activeOrders.filter((o) => getElapsedSeconds(o.createdAt) >= 900).length;
+  }, [activeOrders]);
+
   return (
-    <div className="space-y-4 pb-16 text-stone-100 max-w-[1600px] mx-auto">
+    <div className="space-y-3 pb-16 text-stone-100 max-w-[1600px] mx-auto relative">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-gradient-to-r from-orange-600 to-amber-600 text-white px-5 py-2.5 rounded-full shadow-2xl font-extrabold text-xs sm:text-sm flex items-center gap-2 border border-orange-400 animate-bounce">
@@ -376,167 +405,294 @@ export default function KitchenKdsPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 1. TOP HEADER & STATION SELECTOR LAB                     */}
+      {/* 1. DYNAMIC ISLAND MORPH (KDS Command Capsule)            */}
       {/* ======================================================== */}
-      <div className="bg-[#12100e] border border-stone-850 p-4 rounded-3xl space-y-3.5 shadow-xl">
-        {/* Top Title Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-850 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-orange-600/20 text-orange-400 border border-orange-500/30">
-              <Utensils className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-black text-lg sm:text-xl text-white tracking-wide">
-                  Sistem Paparan Dapur (KDS Live)
-                </h1>
-                <span className="flex h-2.5 w-2.5 relative">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+      <div className="sticky top-1 sm:top-2 z-40 mx-auto w-full max-w-4xl transition-all duration-300 ease-in-out px-1 sm:px-0">
+        {!islandExpanded ? (
+          /* ---------------------------------------------------- */
+          /* COLLAPSED DYNAMIC ISLAND CAPSULE                     */
+          /* ---------------------------------------------------- */
+          <div
+            onClick={() => setIslandExpanded(true)}
+            className="bg-[#14110e]/95 backdrop-blur-xl border border-orange-500/40 hover:border-orange-500/70 rounded-full px-3 py-1.5 sm:px-4 sm:py-2 shadow-[0_10px_35px_rgba(0,0,0,0.7)] flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-[0.99] select-none group"
+            title="Tekan untuk buka kawalan penuh stesen dapur"
+          >
+            {/* Left: Active Station Pill */}
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-sm truncate shrink-0">
+                <span className="text-sm">{activeStationObj.icon}</span>
+                <span className="truncate max-w-[95px] sm:max-w-none">{activeStationObj.name}</span>
+                <span className="bg-black/35 text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold">
+                  {stationCounts[activeStation] || 0}
                 </span>
-              </div>
-              <p className="text-xs text-stone-400">
-                Pemisahan stesen, tap-to-strike sub-item triage, &amp; pemasa memasak masa-nyata
-              </p>
-            </div>
-          </div>
-
-          {/* Quick Utility Tools */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Live DB Indicator */}
-            <div className="text-[10px] font-bold px-2.5 py-1.5 rounded-xl bg-stone-900 border border-stone-800 text-emerald-400 flex items-center gap-1.5 font-mono">
-              <Database className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{isDbLive ? 'Neon Postgres Live' : 'Live Sync'}</span>
-              {lastSynced && <span className="opacity-60">• {lastSynced}</span>}
-            </div>
-
-            {/* Sound Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                const next = !soundEnabled;
-                setSoundEnabled(next);
-                try {
-                  localStorage.setItem('nipah_kds_sound', String(next));
-                } catch {}
-              }}
-              className={`p-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all active:scale-95 ${
-                soundEnabled
-                  ? 'bg-orange-950/40 border-orange-500/40 text-orange-400'
-                  : 'bg-stone-900 border-stone-800 text-stone-500'
-              }`}
-              title={soundEnabled ? 'Bunyi Loceng KDS Aktif' : 'Bunyi Dimatikan'}
-            >
-              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
-
-            {/* View Mode Toggle: Active vs Completed */}
-            <div className="flex items-center bg-stone-900 p-1 rounded-xl border border-stone-800 text-xs">
-              <button
-                type="button"
-                onClick={() => setViewMode('active')}
-                className={`px-3 py-1 rounded-lg font-black transition-all ${
-                  viewMode === 'active'
-                    ? 'bg-orange-600 text-white shadow'
-                    : 'text-stone-400 hover:text-white'
-                }`}
-              >
-                Aktif ({orders.filter((o) => o.status !== 'completed' && o.status !== 'cancelled').length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('completed')}
-                className={`px-3 py-1 rounded-lg font-black transition-all flex items-center gap-1 ${
-                  viewMode === 'completed'
-                    ? 'bg-emerald-600 text-white shadow'
-                    : 'text-stone-400 hover:text-white'
-                }`}
-              >
-                <History className="w-3 h-3" />
-                <span>Selesai ({orders.filter((o) => o.status === 'completed').length})</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Station Filter Pills (List Selectors Lab Concept) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
-            {/* All Stations Pill */}
-            <button
-              type="button"
-              onClick={() => setActiveStation('all')}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
-                activeStation === 'all'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-950/60 ring-2 ring-orange-400/40'
-                  : 'bg-stone-900 hover:bg-stone-850 text-stone-300 border border-stone-800'
-              }`}
-            >
-              <span>Semua Stesen</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                activeStation === 'all' ? 'bg-black/30 text-white' : 'bg-stone-800 text-stone-400'
-              }`}>
-                {stationCounts.all || 0}
               </span>
-            </button>
 
-            {/* Dynamic Station Pills */}
-            {stations.map((st) => {
-              const count = stationCounts[st.id] || 0;
-              const isActive = activeStation === st.id;
+              {/* View Mode Tag */}
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border hidden sm:inline-flex ${
+                viewMode === 'active'
+                  ? 'bg-stone-900 border-stone-800 text-stone-300'
+                  : 'bg-emerald-950/40 border-emerald-800/40 text-emerald-400'
+              }`}>
+                {viewMode === 'active' ? `${activeOrders.length} Aktif` : 'Selesai'}
+              </span>
+            </div>
 
-              return (
+            {/* Center: Live Quick Metrics (Grill Count & Urgent Count) */}
+            <div className="flex items-center gap-1.5 overflow-hidden">
+              {totalGrillSticks > 0 && (
                 <button
-                  key={st.id}
                   type="button"
-                  onClick={() => setActiveStation(st.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
-                    isActive
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowPitmasterSummary(!showPitmasterSummary);
+                  }}
+                  className={`text-[10px] font-black px-2.5 py-1 rounded-full border flex items-center gap-1 shrink-0 transition-all active:scale-95 ${
+                    showPitmasterSummary
+                      ? 'bg-orange-600 border-orange-400 text-white shadow-sm'
+                      : 'bg-amber-950/60 border-amber-700/50 text-amber-300 hover:bg-amber-900/60'
+                  }`}
+                  title="Tekan untuk buka/tutup ringkasan sate atas bara"
+                >
+                  <Flame className="w-3 h-3 text-orange-400" />
+                  <span>{totalGrillSticks} Cucuk</span>
+                </button>
+              )}
+
+              {urgentOrdersCount > 0 && (
+                <span className="text-[10px] font-black px-2 py-1 rounded-full bg-rose-950/90 border border-rose-600/70 text-rose-300 flex items-center gap-1 animate-pulse shrink-0">
+                  <Clock className="w-3 h-3 text-rose-400" />
+                  <span>{urgentOrdersCount} Lewat</span>
+                </span>
+              )}
+            </div>
+
+            {/* Right: Sound Toggle & Expand Morph Button */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  try {
+                    localStorage.setItem('nipah_kds_sound', String(next));
+                  } catch {}
+                }}
+                className={`p-1.5 rounded-full border transition-all ${
+                  soundEnabled
+                    ? 'bg-orange-950/40 border-orange-500/40 text-orange-400'
+                    : 'bg-stone-900 border-stone-800 text-stone-500'
+                }`}
+                title={soundEnabled ? 'Bunyi Loceng KDS Aktif' : 'Bunyi Dimatikan'}
+              >
+                {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              </button>
+
+              <div className="px-2.5 py-1 rounded-full bg-stone-900 group-hover:bg-stone-850 border border-stone-800 text-[11px] font-black text-orange-400 flex items-center gap-1 transition-all">
+                <span>Tapis</span>
+                <ChevronDown className="w-3.5 h-3.5 transition-transform group-hover:translate-y-0.5" />
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* ---------------------------------------------------- */
+          /* EXPANDED MORPHED DYNAMIC ISLAND                      */
+          /* ---------------------------------------------------- */
+          <div className="bg-[#12100e]/98 backdrop-blur-2xl border border-orange-500/45 p-4 sm:p-5 rounded-3xl space-y-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] animate-fadeIn">
+            {/* Expanded Header Row */}
+            <div className="flex items-center justify-between gap-2 border-b border-stone-850 pb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 rounded-2xl bg-orange-600/20 text-orange-400 border border-orange-500/30 shrink-0">
+                  <Utensils className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-black text-sm sm:text-base text-white tracking-wide truncate">
+                      Pusat Kawalan Dapur (KDS Live)
+                    </h2>
+                    <span className="flex h-2 w-2 relative shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-stone-400 truncate">
+                    Pemisahan stesen, tap-to-strike triage &amp; pemasa masa-nyata
+                  </p>
+                </div>
+              </div>
+
+              {/* Utility Tools & Close Handle */}
+              <div className="flex items-center gap-2 shrink-0">
+                {/* Live DB Indicator */}
+                <div className="text-[10px] font-bold px-2 py-1 rounded-xl bg-stone-900 border border-stone-800 text-emerald-400 hidden xs:flex items-center gap-1 font-mono">
+                  <Database className="w-3 h-3 text-emerald-400" />
+                  <span>{isDbLive ? 'Live' : 'Sync'}</span>
+                  {lastSynced && <span className="opacity-60">• {lastSynced}</span>}
+                </div>
+
+                {/* Sound Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !soundEnabled;
+                    setSoundEnabled(next);
+                    try {
+                      localStorage.setItem('nipah_kds_sound', String(next));
+                    } catch {}
+                  }}
+                  className={`p-1.5 rounded-xl border text-xs font-bold transition-all active:scale-95 ${
+                    soundEnabled
+                      ? 'bg-orange-950/40 border-orange-500/40 text-orange-400'
+                      : 'bg-stone-900 border-stone-800 text-stone-500'
+                  }`}
+                  title={soundEnabled ? 'Bunyi Loceng KDS Aktif' : 'Bunyi Dimatikan'}
+                >
+                  {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                </button>
+
+                {/* Collapse Morph Button */}
+                <button
+                  type="button"
+                  onClick={() => setIslandExpanded(false)}
+                  className="px-2.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-850 border border-stone-800 text-xs font-black text-orange-400 flex items-center gap-1 active:scale-95 transition-all shadow-sm"
+                  title="Kuncupkan panel pulau dinamik"
+                >
+                  <span>Tutup</span>
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Mode Switcher: Aktif vs Selesai */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center bg-stone-900 p-1 rounded-2xl border border-stone-800 text-xs font-bold w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('active')}
+                  className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl font-black transition-all ${
+                    viewMode === 'active'
+                      ? 'bg-orange-600 text-white shadow-md'
+                      : 'text-stone-400 hover:text-white'
+                  }`}
+                >
+                  Aktif ({orders.filter((o) => o.status !== 'completed' && o.status !== 'cancelled').length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('completed')}
+                  className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl font-black transition-all flex items-center justify-center gap-1 ${
+                    viewMode === 'completed'
+                      ? 'bg-emerald-600 text-white shadow-md'
+                      : 'text-stone-400 hover:text-white'
+                  }`}
+                >
+                  <History className="w-3 h-3" />
+                  <span>Selesai ({orders.filter((o) => o.status === 'completed').length})</span>
+                </button>
+              </div>
+
+              {/* Reset Tickets Button */}
+              <button
+                type="button"
+                onClick={handleResetStruckTickets}
+                className="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-850 text-stone-400 hover:text-white border border-stone-800 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span className="hidden sm:inline">Reset Tanda</span>
+                <span className="sm:hidden">Reset</span>
+              </button>
+            </div>
+
+            {/* Station Filter Pills */}
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-wider text-stone-400 mb-1.5">
+                Pilih Stesen Dapur:
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                {/* All Stations Pill */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveStation('all');
+                  }}
+                  className={`px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                    activeStation === 'all'
                       ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-950/60 ring-2 ring-orange-400/40'
                       : 'bg-stone-900 hover:bg-stone-850 text-stone-300 border border-stone-800'
                   }`}
                 >
-                  <span className="text-base">{st.icon}</span>
-                  <span>{st.name}</span>
-                  {count > 0 && (
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                      isActive ? 'bg-black/30 text-white' : 'bg-stone-800 text-stone-400'
-                    }`}>
-                      {count}
-                    </span>
-                  )}
+                  <span>Semua Stesen</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+                    activeStation === 'all' ? 'bg-black/30 text-white' : 'bg-stone-800 text-stone-400'
+                  }`}>
+                    {stationCounts.all || 0}
+                  </span>
                 </button>
-              );
-            })}
-          </div>
 
-          {/* Reset Tickets / Strike Triage Action */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleResetStruckTickets}
-              className="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-850 text-stone-400 hover:text-white border border-stone-800 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Tiket</span>
-            </button>
+                {/* Dynamic Station Pills */}
+                {stations.map((st) => {
+                  const count = stationCounts[st.id] || 0;
+                  const isActive = activeStation === st.id;
 
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveStation(st.id);
+                      }}
+                      className={`px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                        isActive
+                          ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-950/60 ring-2 ring-orange-400/40'
+                          : 'bg-stone-900 hover:bg-stone-850 text-stone-300 border border-stone-800'
+                      }`}
+                    >
+                      <span className="text-base">{st.icon}</span>
+                      <span>{st.name}</span>
+                      {count > 0 && (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+                          isActive ? 'bg-black/30 text-white' : 'bg-stone-800 text-stone-400'
+                        }`}>
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Pitmaster Summary Action */}
             {totalGrillSticks > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowPitmasterSummary(!showPitmasterSummary)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
-                  showPitmasterSummary
-                    ? 'bg-amber-950/40 border-amber-600/50 text-amber-300'
-                    : 'bg-stone-900 border-stone-800 text-stone-400'
-                }`}
-              >
-                <Flame className="w-3.5 h-3.5 text-orange-400" />
-                <span>Bakar Sate ({totalGrillSticks})</span>
-              </button>
+              <div className="pt-1 flex items-center justify-between border-t border-stone-850/80">
+                <span className="text-xs text-stone-400">
+                  Antrian Sate Aktif: <strong className="text-orange-400">{totalGrillSticks} Cucuk</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowPitmasterSummary(!showPitmasterSummary)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
+                    showPitmasterSummary
+                      ? 'bg-amber-950/50 border-amber-600/60 text-amber-300'
+                      : 'bg-stone-900 border-stone-800 text-stone-400'
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5 text-orange-400" />
+                  <span>{showPitmasterSummary ? 'Sembunyi Queue' : 'Buka Queue Sate'}</span>
+                </button>
+              </div>
             )}
+
+            {/* Bottom Grabber / Collapse Bar */}
+            <div
+              onClick={() => setIslandExpanded(false)}
+              className="pt-1 flex justify-center cursor-pointer group"
+              title="Tekan untuk kuncupkan"
+            >
+              <div className="w-12 h-1 bg-stone-700 group-hover:bg-orange-500 rounded-full transition-colors" />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* ======================================================== */}
