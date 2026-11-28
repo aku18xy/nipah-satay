@@ -1148,36 +1148,36 @@ export default function PosPage() {
 
             return (
               <div className="fixed bottom-3 left-2 right-2 sm:left-6 sm:right-6 z-40 max-w-xl mx-auto select-none animate-fadeIn pointer-events-auto">
-                {/* Latar Belakang Gelap Semasa Panel Ubahsuai Terbuka (Sama Macam Troli) */}
+                {/* Latar Belakang Gelap Semasa Panel Ubahsuai Terbuka (Seragam Macam Troli) */}
                 <div 
-                  className="fixed inset-0 bg-black/50 backdrop-blur-sm -z-10 animate-fadeIn"
+                  className="fixed inset-0 bg-black/60 backdrop-blur-sm -z-10 animate-fadeIn"
                   onClick={() => setExpandedItemId(null)}
                 />
 
-                {/* Kontena Kad Ubahsuai Minimalis Terhad Kepada Separuh Skrin */}
-                <div className="rounded-3xl p-3.5 sm:p-4 max-h-[50vh] flex flex-col space-y-3 shadow-2xl border border-orange-500/80 bg-[#161311] text-stone-100">
-                  {/* HEADER MINIMALIS: Nama Besar & Harga Jelas */}
-                  <div className="flex items-center justify-between pb-2.5 border-b border-stone-800 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-2xl neu-inset flex items-center justify-center text-2xl shrink-0">
-                        <span>{displayIcon.emoji}</span>
+                {/* Kontena Kad Ubahsuai Seragam Persis Troli (border-orange-500/80, bg-[#161311], rounded-3xl) */}
+                <div className="rounded-3xl p-4 sm:p-5 max-h-[82vh] flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311] text-stone-100">
+                  {/* HEADER SERAGAM: Ikon Bulat Oren, Nama Besar, Tag & Butang Kuncup */}
+                  <div className="flex items-center justify-between pb-2 border-b border-stone-800/80 shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white shadow-neu-orange shrink-0">
+                        <span className="text-xs">{displayIcon.emoji}</span>
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h3 className="font-black text-lg sm:text-xl text-white truncate tracking-tight">
+                          <h3 className="font-black text-sm sm:text-base text-white truncate tracking-tight">
                             {activeExpandedItem.name}
                           </h3>
                           {totalInCart > 0 && (
-                            <span className="text-xs font-black px-2 py-0.5 rounded-full neu-btn-primary text-white shadow-neu-orange shrink-0">
+                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full neu-btn-primary text-white shadow-neu-orange shrink-0">
                               {totalInCart}x dlm troli
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs">
-                          <span className="font-mono font-black text-sm text-orange-400">
-                            RM {activeExpandedItem.price.toFixed(2)}
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-mono font-black text-xs text-orange-400">
+                            RM {activeExpandedItem.price.toFixed(2)} seunit
                           </span>
-                          <span className="text-xs font-bold px-2 py-0.5 rounded neu-inset-sm text-stone-400 uppercase">
+                          <span className="text-[10px] font-bold px-2 py-0.2 rounded neu-inset-sm text-stone-400 uppercase">
                             {getStationLabel(activeExpandedItem.station)}
                           </span>
                         </div>
@@ -1187,10 +1187,10 @@ export default function PosPage() {
                     <button
                       type="button"
                       onClick={() => setExpandedItemId(null)}
-                      className="w-8 h-8 rounded-full neu-btn flex items-center justify-center text-stone-400 hover:text-white transition-all active:scale-95 shrink-0"
+                      className="p-1.5 rounded-full neu-btn text-stone-400 hover:text-white text-xs flex items-center gap-1 shrink-0"
                       title="Tutup"
                     >
-                      <ChevronDown className="w-5 h-5 text-orange-400" />
+                      <ChevronDown className="w-4 h-4 text-orange-400" />
                     </button>
                   </div>
 
@@ -1422,7 +1422,7 @@ export default function PosPage() {
             {/* Latar Belakang Gelap Semasa Island Mengembang */}
             {cartModalOpen && (
               <div 
-                className="fixed inset-0 bg-black/50 backdrop-blur-sm -z-10 animate-fadeIn"
+                className="fixed inset-0 bg-black/60 backdrop-blur-sm -z-10 animate-fadeIn"
                 onClick={() => setCartModalOpen(false)}
               />
             )}
@@ -1433,7 +1433,7 @@ export default function PosPage() {
               className={`dynamic-island-bottom transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
                 cartModalOpen
                   ? 'rounded-3xl p-4 sm:p-5 max-h-[82vh] flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311]'
-                  : 'rounded-full px-3.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 shadow-2xl'
+                  : 'rounded-full px-3.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 shadow-2xl border border-orange-500/80 bg-[#161311]'
               }`}
             >
               {!cartModalOpen ? (
@@ -1595,42 +1595,60 @@ export default function PosPage() {
       )}
 
       {/* ======================================================== */}
-      {/* MODAL KIRA BIL & BAYARAN (Soft Neumorphic)               */}
+      {/* MODAL KIRA BIL & BAYARAN (Seragam Persis Troli)          */}
       {/* ======================================================== */}
       {paymentModalOpen && settlingOrder && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn">
-          <div className="neu-card-lg max-w-sm w-full p-4 sm:p-5 space-y-3.5 relative text-stone-100 rounded-3xl">
-            <div className="flex items-center justify-between pb-1 border-b border-stone-800/80">
-              <div>
-                <h3 className="font-black text-sm text-white">
-                  Kira Bil: {settlingOrder.tableNumber ? (settlingOrder.tableNumber === 'VIP' ? 'VIP' : `Meja ${settlingOrder.tableNumber}`) : (settlingOrder.customerName || 'Bungkus')}
-                </h3>
-                <span className="text-xs text-stone-400 font-mono">#{settlingOrder.orderNumber}</span>
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 animate-fadeIn">
+          {/* Backdrop dismiss */}
+          <div className="fixed inset-0 -z-10" onClick={() => setPaymentModalOpen(false)} />
+
+          {/* Kontena Kira Bil Seragam Persis Troli (border-orange-500/80, bg-[#161311], rounded-3xl) */}
+          <div className="w-full max-w-xl rounded-3xl p-4 sm:p-5 max-h-[85vh] flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311] text-stone-100 animate-fadeIn relative">
+            {/* HEADER SERAGAM */}
+            <div className="flex items-center justify-between pb-2 border-b border-stone-800/80 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white shadow-neu-orange shrink-0">
+                  <Banknote className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-sm text-white">
+                    Kira Bil: {settlingOrder.tableNumber ? (settlingOrder.tableNumber === 'VIP' ? 'VIP' : `Meja ${settlingOrder.tableNumber}`) : (settlingOrder.customerName || 'Bungkus')}
+                  </h3>
+                  <span className="text-xs text-stone-400 font-mono">
+                    #{settlingOrder.orderNumber}
+                  </span>
+                </div>
               </div>
-              <button onClick={() => setPaymentModalOpen(false)} className="p-1 rounded-lg neu-btn text-stone-400 hover:text-white text-xs">
-                ✕
+
+              <button
+                type="button"
+                onClick={() => setPaymentModalOpen(false)}
+                className="p-1.5 rounded-full neu-btn text-stone-400 hover:text-white text-xs flex items-center gap-1 shrink-0"
+                title="Tutup"
+              >
+                <ChevronDown className="w-4 h-4 text-orange-400" />
               </button>
             </div>
 
             {/* Senarai Makanan */}
-            <div className="max-h-36 overflow-y-auto neu-inset-sm p-2.5 rounded-xl space-y-1 text-xs">
+            <div className="max-h-40 overflow-y-auto neu-inset-sm p-3 rounded-2xl space-y-1.5 text-xs">
               {settlingOrder.items.map((it, i) => (
                 <div key={i} className="flex justify-between text-stone-300 text-xs">
                   <div className="truncate pr-2">
-                    <span>{it.name} × {it.quantity}</span>
+                    <span className="font-semibold">{it.name} × {it.quantity}</span>
                     {it.notes && <span className="text-xs text-amber-300 italic block font-medium">{it.notes}</span>}
                   </div>
                   <span className="font-mono font-bold shrink-0">RM {(it.price * it.quantity).toFixed(2)}</span>
                 </div>
               ))}
-              <div className="pt-1.5 border-t border-stone-800/80 flex justify-between font-black text-xs text-orange-400">
+              <div className="pt-2 border-t border-stone-800/80 flex justify-between items-center font-black text-xs text-orange-400">
                 <span>Perlu Dibayar:</span>
-                <span className="font-mono text-sm">RM {settlingOrder.total.toFixed(2)}</span>
+                <span className="font-mono text-base text-orange-400">RM {settlingOrder.total.toFixed(2)}</span>
               </div>
             </div>
 
             {/* Kaedah Bayaran */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2 shrink-0">
               {[
                 { id: 'cash', label: 'Tunai', icon: Banknote },
                 { id: 'duitnow_qr', label: 'QR Pay', icon: QrCode },
@@ -1642,7 +1660,7 @@ export default function PosPage() {
                   <button
                     key={m.id}
                     onClick={() => setPaymentMethod(m.id as any)}
-                    className={`py-2.5 rounded-xl flex flex-col items-center gap-1 text-xs font-bold transition-all active:scale-95 ${
+                    className={`py-2.5 rounded-2xl flex flex-col items-center gap-1 text-xs font-bold transition-all active:scale-95 ${
                       isSelected
                         ? 'neu-btn-primary shadow-neu-orange text-white'
                         : 'neu-btn text-stone-400 hover:text-white'
@@ -1657,13 +1675,13 @@ export default function PosPage() {
 
             {/* Input Tunai & Baki */}
             {paymentMethod === 'cash' && (
-              <div className="space-y-2 neu-inset-sm rounded-xl p-2.5 text-xs">
+              <div className="space-y-2 neu-inset-sm rounded-2xl p-3 text-xs shrink-0">
                 <div className="grid grid-cols-4 gap-1.5">
                   {[settlingOrder.total, Math.ceil(settlingOrder.total / 10) * 10, 50, 100].map((amt, idx) => (
                     <button
                       key={idx}
                       onClick={() => setCashTendered(amt)}
-                      className={`py-1.5 rounded-lg font-mono font-bold text-xs transition-all active:scale-95 ${
+                      className={`py-2 rounded-xl font-mono font-bold text-xs transition-all active:scale-95 ${
                         cashTendered === amt ? 'neu-btn-primary shadow-neu-orange text-white' : 'neu-btn text-stone-300'
                       }`}
                     >
@@ -1671,7 +1689,7 @@ export default function PosPage() {
                     </button>
                   ))}
                 </div>
-                <div className="flex justify-between items-center pt-1.5 border-t border-stone-800/80 text-xs">
+                <div className="flex justify-between items-center pt-2 border-t border-stone-800/80 text-xs">
                   <span className="text-stone-400">Baki:</span>
                   <span className="font-mono text-sm font-black text-emerald-400">
                     RM {Math.max(0, cashTendered - settlingOrder.total).toFixed(2)}
@@ -1681,7 +1699,7 @@ export default function PosPage() {
             )}
 
             {paymentMethod === 'duitnow_qr' && (
-              <div className="neu-inset-sm rounded-xl p-2.5 text-center">
+              <div className="neu-inset-sm rounded-2xl p-3 text-center shrink-0">
                 <div className="w-20 h-20 mx-auto bg-white p-1 rounded-xl shadow-neu-flat flex items-center justify-center">
                   <span className="text-xs font-black text-rose-600 font-mono">DuitNow QR</span>
                 </div>
@@ -1689,7 +1707,7 @@ export default function PosPage() {
             )}
 
             {paymentMethod === 'card' && (
-              <div className="neu-inset-sm rounded-xl p-3 text-center text-xs text-stone-300">
+              <div className="neu-inset-sm rounded-2xl p-3.5 text-center text-xs text-stone-300 shrink-0">
                 Tap kad pada terminal POS.
               </div>
             )}
@@ -1698,10 +1716,10 @@ export default function PosPage() {
             <button
               onClick={handleConfirmSettlement}
               disabled={paymentSuccess}
-              className={`w-full py-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all shadow-neu-green border border-emerald-400/40 active:scale-95 ${
+              className={`w-full py-3.5 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-neu-green border border-emerald-400/40 active:scale-95 shrink-0 ${
                 paymentSuccess
                   ? 'neu-btn-emerald text-white'
-                  : 'neu-btn-emerald text-white hover:brightness-110'
+                  : 'neu-btn-emerald text-white hover:brightness-110 cursor-pointer'
               }`}
             >
               {paymentSuccess ? (
@@ -1711,7 +1729,7 @@ export default function PosPage() {
                 </>
               ) : (
                 <>
-                  <Printer className="w-3.5 h-3.5" />
+                  <Printer className="w-4 h-4" />
                   <span>Sahkan Bayaran</span>
                 </>
               )}
