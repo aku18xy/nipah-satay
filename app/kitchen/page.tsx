@@ -411,68 +411,66 @@ export default function KitchenKdsPage() {
   return (
     <div className="space-y-3 pb-16 text-stone-100 max-w-[1600px] mx-auto relative">
       {/* ======================================================== */}
-      {/* 1. DYNAMIC ISLAND MORPH (KDS Command Capsule)            */}
+      {/* 1. DYNAMIC ISLAND MORPH (Persis POS Nipah Satay)         */}
       {/* ======================================================== */}
-      <div className="sticky top-1 sm:top-2 z-40 mx-auto w-full max-w-4xl transition-all duration-300 ease-in-out px-1 sm:px-0">
+      <div className="sticky top-16 z-30 max-w-xl mx-auto w-full px-2 select-none flex justify-center transition-all duration-300">
         {toastMessage ? (
           /* ---------------------------------------------------- */
-          /* DYNAMIC ISLAND TOAST MORPH (Notification Alert Pill) */
+          /* DYNAMIC ISLAND TOAST MORPH (Notifikasi Persis POS)   */
           /* ---------------------------------------------------- */
           <div
-            className="bg-gradient-to-r from-orange-600 via-amber-600 to-orange-600 border border-orange-300/80 rounded-full px-4 py-2 sm:py-2.5 shadow-[0_10px_35px_rgba(234,88,12,0.65)] flex items-center justify-between gap-3 select-none animate-fadeIn transition-all"
+            onClick={() => {
+              setToastMessage(null);
+            }}
+            className="cursor-pointer rounded-full px-5 py-2 sm:py-2.5 bg-gradient-to-r from-orange-500 via-orange-600 to-amber-600 border border-orange-400 shadow-[0_4px_22px_rgba(234,88,12,0.6)] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all duration-300 transform scale-100 animate-fadeIn hover:brightness-110 active:scale-95 max-w-md mx-auto"
+            title="Ketik untuk tutup notifikasi"
           >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center shrink-0 shadow-inner">
-                <Bell className="w-3.5 h-3.5 text-white fill-current animate-bounce" />
-              </div>
-              <span className="font-black text-xs sm:text-sm text-white tracking-wide truncate">
-                {toastMessage}
-              </span>
-            </div>
-            <span className="text-[10px] font-mono font-black uppercase px-2.5 py-0.5 rounded-full bg-black/30 text-white shrink-0 border border-white/20">
-              ✓ BUMPED
-            </span>
+            <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
+            <span className="truncate">{toastMessage}</span>
           </div>
         ) : !islandExpanded ? (
           /* ---------------------------------------------------- */
-          /* COLLAPSED DYNAMIC ISLAND CAPSULE                     */
+          /* COLLAPSED DYNAMIC ISLAND CAPSULE (Persis POS)        */
           /* ---------------------------------------------------- */
           <div
-            onClick={() => setIslandExpanded(true)}
-            className="bg-[#14110e]/95 backdrop-blur-xl border border-orange-500/40 hover:border-orange-500/70 rounded-full px-3 py-1.5 sm:px-4 sm:py-2 shadow-[0_10px_35px_rgba(0,0,0,0.7)] flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-[0.99] select-none group"
-            title="Tekan untuk buka kawalan penuh stesen dapur"
+            className="dynamic-island-top w-full rounded-full px-3.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2 shadow-2xl transition-all duration-300"
           >
-            {/* Left: Active Station Pill */}
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black text-xs px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-sm truncate shrink-0">
-                <span className="text-sm">{activeStationObj.icon}</span>
-                <span className="truncate max-w-[95px] sm:max-w-none">{activeStationObj.name}</span>
-                <span className="bg-black/35 text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold">
-                  {stationCounts[activeStation] || 0}
-                </span>
+            {/* Kiri: Stesen Aktif Pill */}
+            <button
+              type="button"
+              onClick={() => setIslandExpanded(true)}
+              className="px-3 py-1.5 rounded-full neu-btn text-orange-400 text-xs font-black flex items-center gap-1.5 active:scale-95 shrink-0 cursor-pointer hover:text-white transition-all"
+              title="Tukar stesen dapur"
+            >
+              <span className="text-sm">{activeStationObj.icon}</span>
+              <span className="truncate max-w-[90px] sm:max-w-none">{activeStationObj.name}</span>
+              <span className="bg-black/40 text-stone-300 text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold">
+                {stationCounts[activeStation] || 0}
               </span>
+            </button>
 
-              {/* View Mode Tag */}
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border hidden sm:inline-flex ${
-                viewMode === 'active'
-                  ? 'bg-stone-900 border-stone-800 text-stone-300'
-                  : 'bg-emerald-950/40 border-emerald-800/40 text-emerald-400'
-              }`}>
-                {viewMode === 'active' ? `${activeOrders.length} Aktif` : 'Selesai'}
+            {/* Tengah: Status Tiket Aktif / Selesai */}
+            <div
+              onClick={() => setIslandExpanded(true)}
+              className="px-3.5 py-1.5 rounded-full neu-inset-sm text-xs sm:text-sm font-black text-white flex items-center gap-2 min-w-0 cursor-pointer"
+              title="Tekan untuk buka kawalan penuh"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.9)] animate-pulse shrink-0" />
+              <span className="font-mono text-emerald-400">{activeOrders.length}</span>
+              <span className="text-stone-300 font-bold truncate">
+                {viewMode === 'active' ? 'Aktif' : 'Selesai'}
               </span>
-            </div>
-
-            {/* Center: Live Quick Metrics (Urgent Count) */}
-            <div className="flex items-center gap-1.5 overflow-hidden">
-              {urgentOrdersCount > 0 && (
-                <span className="text-[10px] font-black px-2 py-1 rounded-full bg-rose-950/90 border border-rose-600/70 text-rose-300 flex items-center gap-1 animate-pulse shrink-0">
-                  <Clock className="w-3 h-3 text-rose-400" />
-                  <span>{urgentOrdersCount} Lewat</span>
-                </span>
+              {urgentOrdersCount > 0 && viewMode === 'active' && (
+                <>
+                  <span className="w-1 h-3 rounded-full bg-stone-700/60 shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.9)] animate-ping shrink-0" />
+                  <span className="font-mono text-rose-400">{urgentOrdersCount}</span>
+                  <span className="text-rose-300 font-bold hidden sm:inline">Lewat</span>
+                </>
               )}
             </div>
 
-            {/* Right: Sound Toggle & Expand Morph Button */}
+            {/* Kanan: Butang Bunyi & Tapis */}
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
@@ -484,29 +482,34 @@ export default function KitchenKdsPage() {
                     localStorage.setItem('nipah_kds_sound', String(next));
                   } catch {}
                 }}
-                className={`p-1.5 rounded-full border transition-all ${
+                className={`p-1.5 rounded-full neu-btn text-xs font-bold transition-all active:scale-95 ${
                   soundEnabled
-                    ? 'bg-orange-950/40 border-orange-500/40 text-orange-400'
-                    : 'bg-stone-900 border-stone-800 text-stone-500'
+                    ? 'text-orange-400'
+                    : 'text-stone-500'
                 }`}
                 title={soundEnabled ? 'Bunyi Loceng KDS Aktif' : 'Bunyi Dimatikan'}
               >
                 {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
               </button>
 
-              <div className="px-2.5 py-1 rounded-full bg-stone-900 group-hover:bg-stone-850 border border-stone-800 text-[11px] font-black text-orange-400 flex items-center gap-1 transition-all">
+              <button
+                type="button"
+                onClick={() => setIslandExpanded(true)}
+                className="px-2.5 py-1.5 rounded-full neu-btn text-stone-200 text-xs font-bold flex items-center gap-1.5 active:scale-95 shrink-0 cursor-pointer hover:text-white transition-all"
+                title="Buka pilihan stesen & kawalan dapur"
+              >
                 <span>Tapis</span>
-                <ChevronDown className="w-3.5 h-3.5 transition-transform group-hover:translate-y-0.5" />
-              </div>
+                <ChevronDown className="w-3.5 h-3.5 text-stone-400" />
+              </button>
             </div>
           </div>
         ) : (
           /* ---------------------------------------------------- */
           /* EXPANDED MORPHED DYNAMIC ISLAND                      */
           /* ---------------------------------------------------- */
-          <div className="bg-[#12100e]/98 backdrop-blur-2xl border border-orange-500/45 p-4 sm:p-5 rounded-3xl space-y-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] animate-fadeIn">
+          <div className="dynamic-island-top w-full rounded-3xl p-4 sm:p-5 flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311] animate-fadeIn transition-all">
             {/* Expanded Header Row */}
-            <div className="flex items-center justify-between gap-2 border-b border-stone-850 pb-3">
+            <div className="flex items-center justify-between gap-2 border-b border-stone-800/80 pb-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="p-2 rounded-2xl bg-orange-600/20 text-orange-400 border border-orange-500/30 shrink-0">
                   <Utensils className="w-4 h-4" />
@@ -522,7 +525,7 @@ export default function KitchenKdsPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-stone-400 truncate">
-                    Pemisahan stesen, tap-to-strike triage &amp; pemasa masa-nyata
+                    Pemisahan stesen, tap-to-strike &amp; pemasa masa-nyata
                   </p>
                 </div>
               </div>
@@ -530,7 +533,7 @@ export default function KitchenKdsPage() {
               {/* Utility Tools & Close Handle */}
               <div className="flex items-center gap-2 shrink-0">
                 {/* Live DB Indicator */}
-                <div className="text-[10px] font-bold px-2 py-1 rounded-xl bg-stone-900 border border-stone-800 text-emerald-400 hidden xs:flex items-center gap-1 font-mono">
+                <div className="text-[10px] font-bold px-2 py-1 rounded-xl neu-inset-sm text-emerald-400 hidden xs:flex items-center gap-1 font-mono">
                   <Database className="w-3 h-3 text-emerald-400" />
                   <span>{isDbLive ? 'Live' : 'Sync'}</span>
                   {lastSynced && <span className="opacity-60">• {lastSynced}</span>}
@@ -546,10 +549,10 @@ export default function KitchenKdsPage() {
                       localStorage.setItem('nipah_kds_sound', String(next));
                     } catch {}
                   }}
-                  className={`p-1.5 rounded-xl border text-xs font-bold transition-all active:scale-95 ${
+                  className={`p-1.5 rounded-xl neu-btn text-xs font-bold transition-all active:scale-95 ${
                     soundEnabled
-                      ? 'bg-orange-950/40 border-orange-500/40 text-orange-400'
-                      : 'bg-stone-900 border-stone-800 text-stone-500'
+                      ? 'text-orange-400'
+                      : 'text-stone-500'
                   }`}
                   title={soundEnabled ? 'Bunyi Loceng KDS Aktif' : 'Bunyi Dimatikan'}
                 >
@@ -560,8 +563,8 @@ export default function KitchenKdsPage() {
                 <button
                   type="button"
                   onClick={() => setIslandExpanded(false)}
-                  className="px-2.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-850 border border-stone-800 text-xs font-black text-orange-400 flex items-center gap-1 active:scale-95 transition-all shadow-sm"
-                  title="Kuncupkan panel pulau dinamik"
+                  className="px-3 py-1.5 rounded-xl neu-btn text-xs font-black text-orange-400 flex items-center gap-1 active:scale-95 transition-all"
+                  title="Tutup panel pilihan stesen"
                 >
                   <span>Tutup</span>
                   <ChevronUp className="w-3.5 h-3.5" />
@@ -571,14 +574,14 @@ export default function KitchenKdsPage() {
 
             {/* Mode Switcher: Aktif vs Selesai */}
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center bg-stone-900 p-1 rounded-2xl border border-stone-800 text-xs font-bold w-full sm:w-auto">
+              <div className="flex items-center neu-inset-sm p-1 rounded-2xl text-xs font-bold w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setViewMode('active')}
                   className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl font-black transition-all ${
                     viewMode === 'active'
-                      ? 'bg-orange-600 text-white shadow-md'
-                      : 'text-stone-400 hover:text-white'
+                      ? 'neu-btn-primary text-white shadow-md'
+                      : 'text-stone-400 hover:text-stone-200'
                   }`}
                 >
                   Aktif ({orders.filter((o) => o.status !== 'completed' && o.status !== 'cancelled').length})
@@ -589,7 +592,7 @@ export default function KitchenKdsPage() {
                   className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl font-black transition-all flex items-center justify-center gap-1 ${
                     viewMode === 'completed'
                       ? 'bg-emerald-600 text-white shadow-md'
-                      : 'text-stone-400 hover:text-white'
+                      : 'text-stone-400 hover:text-stone-200'
                   }`}
                 >
                   <History className="w-3 h-3" />
@@ -599,58 +602,59 @@ export default function KitchenKdsPage() {
             </div>
 
             {/* Station Filter Pills */}
-            <div>
-              <div className="text-[10px] font-black uppercase tracking-wider text-stone-400 mb-1.5">
-                Pilih Stesen Dapur:
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold text-stone-400 uppercase tracking-wider">
+                  Pilih Stesen Dapur:
+                </span>
+                <span className="text-[10px] text-stone-500 font-mono">
+                  {stations.length + 1} Stesen Beroperasi
+                </span>
               </div>
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                {/* All Stations Pill */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {/* Semua Stesen Button */}
                 <button
                   type="button"
                   onClick={() => {
                     setActiveStation('all');
+                    setIslandExpanded(false);
                   }}
-                  className={`px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-black transition-all shrink-0 active:scale-95 cursor-pointer ${
                     activeStation === 'all'
-                      ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-950/60 ring-2 ring-orange-400/40'
-                      : 'bg-stone-900 hover:bg-stone-850 text-stone-300 border border-stone-800'
+                      ? 'neu-btn-primary text-white shadow-neu-orange scale-102'
+                      : 'neu-btn text-stone-300 hover:text-white'
                   }`}
                 >
+                  <span>🍽️</span>
                   <span>Semua Stesen</span>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                    activeStation === 'all' ? 'bg-black/30 text-white' : 'bg-stone-800 text-stone-400'
-                  }`}>
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/40 text-stone-200">
                     {stationCounts.all || 0}
                   </span>
                 </button>
 
-                {/* Dynamic Station Pills */}
+                {/* Dynamic Stations */}
                 {stations.map((st) => {
                   const count = stationCounts[st.id] || 0;
                   const isActive = activeStation === st.id;
-
                   return (
                     <button
                       key={st.id}
                       type="button"
                       onClick={() => {
                         setActiveStation(st.id);
+                        setIslandExpanded(false);
                       }}
-                      className={`px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-black transition-all shrink-0 active:scale-95 cursor-pointer ${
                         isActive
-                          ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-950/60 ring-2 ring-orange-400/40'
-                          : 'bg-stone-900 hover:bg-stone-850 text-stone-300 border border-stone-800'
+                          ? 'neu-btn-primary text-white shadow-neu-orange scale-102'
+                          : 'neu-btn text-stone-300 hover:text-white'
                       }`}
                     >
-                      <span className="text-base">{st.icon}</span>
+                      <span className="text-sm">{st.icon}</span>
                       <span>{st.name}</span>
-                      {count > 0 && (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                          isActive ? 'bg-black/30 text-white' : 'bg-stone-800 text-stone-400'
-                        }`}>
-                          {count}
-                        </span>
-                      )}
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/40 text-stone-200">
+                        {count}
+                      </span>
                     </button>
                   );
                 })}
@@ -661,7 +665,7 @@ export default function KitchenKdsPage() {
             <div
               onClick={() => setIslandExpanded(false)}
               className="pt-1 flex justify-center cursor-pointer group"
-              title="Tekan untuk kuncupkan"
+              title="Tekan untuk tutup panel"
             >
               <div className="w-12 h-1 bg-stone-700 group-hover:bg-orange-500 rounded-full transition-colors" />
             </div>
