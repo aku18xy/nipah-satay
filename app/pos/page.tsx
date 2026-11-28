@@ -411,6 +411,14 @@ export default function PosPage() {
         body: JSON.stringify(newOrder),
       });
 
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('nipah_kds_channel');
+          bc.postMessage({ type: 'NEW_ORDER', order: newOrder });
+          bc.close();
+        }
+      } catch {}
+
       setLiveOrders((prev) => [newOrder, ...prev]);
       clearCart();
       setCartModalOpen(false);
@@ -465,6 +473,14 @@ export default function PosPage() {
           status: 'cooking',
         }),
       });
+
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('nipah_kds_channel');
+          bc.postMessage({ type: 'NEW_ORDER', order: targetOrder });
+          bc.close();
+        }
+      } catch {}
 
       setLiveOrders((prev) =>
         prev.map((o) =>
@@ -548,6 +564,15 @@ export default function PosPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(finalOrder),
         });
+
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            const bc = new BroadcastChannel('nipah_kds_channel');
+            bc.postMessage({ type: 'NEW_ORDER', order: finalOrder });
+            bc.close();
+          }
+        } catch {}
+
         setLiveOrders((prev) => [finalOrder, ...prev]);
         clearCart();
         setCartModalOpen(false);

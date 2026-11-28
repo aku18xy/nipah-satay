@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   Flame, 
   CookingPot, 
@@ -24,14 +24,50 @@ import {
 import { INITIAL_ORDERS, INITIAL_STATIONS } from '@/lib/data';
 import { Order, KitchenStation } from '@/lib/types';
 
-// Audio Synthesizers via Web Audio API (Zero external MP3 dependencies)
-const playAudioTone = (type: 'strike' | 'bump' | 'reset') => {
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
+// Audio Context singleton for reliable cross-browser playback
+let sharedAudioCtx: AudioContext | null = null;
+const getAudioContext = () => {
+  if (typeof window === 'undefined') return null;
+  const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioContextClass();
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+};
 
-    if (type === 'strike') {
+// Audio Synthesizers via Web Audio API (Zero external MP3 dependencies)
+const playAudioTone = (type: 'strike' | 'bump' | 'reset' | 'new_order') => {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    if (type === 'new_order') {
+      // Crisp 3-stage kitchen incoming ticket chime (D5 -> A5 -> D6)
+      // Melodic, punchy & highly audible in busy kitchen environments
+      const now = ctx.currentTime;
+      const notes = [
+        { freq: 587.33, start: 0, dur: 0.22, vol: 0.35 },    // D5
+        { freq: 880.00, start: 0.12, dur: 0.25, vol: 0.4 },   // A5
+        { freq: 1174.66, start: 0.26, dur: 0.65, vol: 0.45 }, // D6 (high bell ring)
+      ];
+
+      notes.forEach(({ freq, start, dur, vol }) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + start);
+        gain.gain.setValueAtTime(vol, now + start);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + start);
+        osc.stop(now + start + dur);
+      });
+    } else if (type === 'strike') {
       // Crisp mechanical check tick (587Hz -> 880Hz)
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -215,6 +251,29 @@ export default function KitchenKdsPage() {
     setTimeout(() => setToastMessage(null), 3200);
   };
 
+  // Tracking pesanan untuk notifikasi audio pesanan baru
+  const knownOrderIdsRef = useRef<Set<string>>(new Set());
+  const isFirstLoadRef = useRef(true);
+  const soundEnabledRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  // Buka kunci (unlock) Web Audio API pada sentuhan/klik pertama pengguna
+  useEffect(() => {
+    const unlockAudio = () => {
+      getAudioContext();
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
+    };
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('touchstart', unlockAudio);
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
+    };
+  }, []);
+
   // Fetch orders and dynamic stations
   const fetchOrdersAndStations = useCallback(async () => {
     try {
@@ -223,7 +282,33 @@ export default function KitchenKdsPage() {
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.orders)) {
-          setOrders(data.orders);
+          const incomingOrders: Order[] = data.orders;
+
+          // Semak sama ada ada pesanan baharu yang baru masuk dapur
+          if (!isFirstLoadRef.current) {
+            const newOrders = incomingOrders.filter(
+              (o) => !knownOrderIdsRef.current.has(o.id) && o.status !== 'completed' && o.status !== 'cancelled'
+            );
+
+            if (newOrders.length > 0) {
+              if (soundEnabledRef.current) {
+                playAudioTone('new_order');
+              }
+              const firstNum = newOrders[0].orderNumber.startsWith('#')
+                ? newOrders[0].orderNumber
+                : `#${newOrders[0].orderNumber}`;
+              const moreCount = newOrders.length > 1 ? ` (+${newOrders.length - 1})` : '';
+              showToast(`🔔 Pesanan Baru ${firstNum}${moreCount} Masuk Dapur!`);
+            }
+          }
+
+          // Catat set ID pesanan terkini
+          const currentIds = new Set<string>();
+          incomingOrders.forEach((o) => currentIds.add(o.id));
+          knownOrderIdsRef.current = currentIds;
+          isFirstLoadRef.current = false;
+
+          setOrders(incomingOrders);
         }
         setIsDbLive(Boolean(data.isDbConnected));
         setLastSynced(new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
@@ -246,6 +331,22 @@ export default function KitchenKdsPage() {
     fetchOrdersAndStations();
     const interval = setInterval(fetchOrdersAndStations, 4000);
     return () => clearInterval(interval);
+  }, [fetchOrdersAndStations]);
+
+  // Pantau saluran pantas antara tab (BroadcastChannel)
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    try {
+      const bc = new BroadcastChannel('nipah_kds_channel');
+      bc.onmessage = (event) => {
+        if (event.data?.type === 'NEW_ORDER') {
+          fetchOrdersAndStations();
+        }
+      };
+      return () => {
+        bc.close();
+      };
+    } catch {}
   }, [fetchOrdersAndStations]);
 
   // Toggle sub-item triage strike
@@ -478,6 +579,9 @@ export default function KitchenKdsPage() {
                   e.stopPropagation();
                   const next = !soundEnabled;
                   setSoundEnabled(next);
+                  if (next) {
+                    playAudioTone('new_order');
+                  }
                   try {
                     localStorage.setItem('nipah_kds_sound', String(next));
                   } catch {}
@@ -545,6 +649,9 @@ export default function KitchenKdsPage() {
                   onClick={() => {
                     const next = !soundEnabled;
                     setSoundEnabled(next);
+                    if (next) {
+                      playAudioTone('new_order');
+                    }
                     try {
                       localStorage.setItem('nipah_kds_sound', String(next));
                     } catch {}
