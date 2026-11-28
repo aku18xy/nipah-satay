@@ -94,7 +94,7 @@ export const INITIAL_MENU_ITEMS: MenuItem[] = [
     unit: 'ketul',
     image: '/images/set_nasi_lemak.jpg',
     description: 'Ketupat nasi pulut/impit mini lembut padat, sesuai dinikmati bersama kuah kacang.',
-    station: 'prep_bar',
+    station: 'grill',
     available: true,
     costEstimate: 0.35,
   },

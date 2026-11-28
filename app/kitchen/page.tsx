@@ -23,7 +23,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { INITIAL_ORDERS, INITIAL_STATIONS } from '@/lib/data';
-import { Order, KitchenStation } from '@/lib/types';
+import { Order, KitchenStation, OrderItem } from '@/lib/types';
 
 // Audio Context singleton for reliable cross-browser playback
 let sharedAudioCtx: AudioContext | null = null;
@@ -442,6 +442,21 @@ export default function KitchenKdsPage() {
     saveStruckItems(updated);
 
     if (soundEnabled && nextStruck) {
+      playAudioTone('strike');
+    }
+  };
+
+  // Toggle station group strike (tandakan semua item dalam 1 kad stesen sekali gus)
+  const handleToggleStationGroup = (orderId: string, itemIndices: number[]) => {
+    const allStruck = itemIndices.every((idx) => Boolean(struckItems[`${orderId}-${idx}`]));
+    const nextState = !allStruck;
+    const updated = { ...struckItems };
+    itemIndices.forEach((idx) => {
+      updated[`${orderId}-${idx}`] = nextState;
+    });
+    saveStruckItems(updated);
+
+    if (soundEnabled && nextState) {
       playAudioTone('strike');
     }
   };
@@ -929,11 +944,40 @@ export default function KitchenKdsPage() {
             const isUrgent = elapsedSeconds >= 900; // >= 15 mins (urgent red glow)
             const isMedium = elapsedSeconds >= 480; // >= 8 mins (amber glow)
 
-            // Items filtered for this ticket if station selected
-            const stationItems = order.items.filter((item) => {
-              if (activeStation === 'all') return true;
-              return (item.station || 'grill') === activeStation;
+            // Pengelompokan Item Mengikut Stesen: 1 Kad bagi Setiap Stesen dalam Tiket (Persis Mockup)
+            const stationGroupsMap = new Map<string, {
+              stationId: string;
+              stationLabel: string;
+              sortOrder: number;
+              items: Array<{ item: OrderItem; originalIdx: number }>;
+            }>();
+
+            order.items.forEach((item, originalIdx) => {
+              // Ketupat mini dikelompokkan bersama Sate di stesen Arang (Grill)
+              const isKetupat = item.itemId === 'ketupat-mini' || item.name.toLowerCase().includes('ketupat');
+              const rawSt = isKetupat ? 'grill' : (item.station || 'grill').toLowerCase();
+              const stId = (rawSt === 'arang' ? 'grill' : rawSt === 'kuali' ? 'wok' : (rawSt === 'air' || rawSt === 'drink') ? 'prep_bar' : rawSt);
+
+              // Filter stesen jika dipilih di top island
+              if (activeStation !== 'all' && activeStation !== stId) return;
+
+              if (!stationGroupsMap.has(stId)) {
+                const found = stations.find((s) => s.id === stId);
+                const label = found ? (found.label || found.name) : (stId === 'grill' ? 'ARANG (GRILL)' : stId === 'wok' ? 'KUALI (WOK)' : 'AIR & KAUNTER');
+                const sortOrder = (found && typeof found.sortOrder === 'number') ? found.sortOrder : (stId === 'grill' ? 1 : stId === 'wok' ? 2 : 3);
+
+                stationGroupsMap.set(stId, {
+                  stationId: stId,
+                  stationLabel: label.toUpperCase(),
+                  sortOrder,
+                  items: [],
+                });
+              }
+
+              stationGroupsMap.get(stId)!.items.push({ item, originalIdx });
             });
+
+            const groupedStations = Array.from(stationGroupsMap.values()).sort((a, b) => a.sortOrder - b.sortOrder);
 
             // Strike state calculation for this ticket
             const struckCount = order.items.filter((_, idx) => struckItems[`${order.id}-${idx}`]).length;
@@ -1009,106 +1053,108 @@ export default function KitchenKdsPage() {
                 </div>
 
                 {/* ---------------------------------------------------- */}
-                {/* TICKET ITEMS (Tap-to-strike Sub-item Triage)         */}
+                {/* TICKET ITEMS (1 Kad bagi Setiap Stesen Dapur)        */}
                 {/* ---------------------------------------------------- */}
-                <div className="p-3.5 space-y-2.5 flex-1 overflow-y-auto max-h-[480px]">
-                  {stationItems.map((item, localIdx) => {
-                    const originalIdx = order.items.indexOf(item);
-                    const itemKey = `${order.id}-${originalIdx}`;
-                    const isStruck = Boolean(struckItems[itemKey]);
-                    const { modifiers, specialRequest } = parseNotes(item.notes);
-
-                    // Find Station Meta
-                    const stationObj = stations.find((s) => s.id === item.station) || {
-                      id: item.station || 'grill',
-                      name: item.station === 'grill' ? 'Grill' : item.station === 'wok' ? 'Wok' : 'Prep',
-                      label: item.station === 'grill' ? 'GRILL' : item.station === 'wok' ? 'WOK' : 'BAR',
-                      icon: '🍳'
-                    };
+                <div className="p-3.5 space-y-3 flex-1 overflow-y-auto max-h-[480px]">
+                  {groupedStations.map((group) => {
+                    const groupIndices = group.items.map(({ originalIdx }) => originalIdx);
+                    const isGroupAllStruck = groupIndices.length > 0 && groupIndices.every((idx) => struckItems[`${order.id}-${idx}`]);
 
                     return (
                       <div
-                        key={itemKey}
-                        onClick={() => handleToggleStrike(order.id, originalIdx)}
-                        className={`rounded-2xl p-3 border transition-all cursor-pointer select-none ${
-                          isStruck
+                        key={group.stationId}
+                        className={`rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 border transition-all ${
+                          isGroupAllStruck
                             ? 'bg-stone-900/40 border-stone-850 opacity-60'
-                            : 'bg-[#181512] hover:bg-[#201c18] border-stone-800/90 shadow-sm'
+                            : 'bg-[#181512] hover:bg-[#1d1916] border-stone-800 shadow-sm'
                         }`}
                       >
-                        <div className="flex items-start gap-3">
-                          {/* Checkbox (Tap-to-strike control) */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleStrike(order.id, originalIdx);
-                            }}
-                            className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                              isStruck
-                                ? 'bg-emerald-600 border-2 border-emerald-500 text-white shadow-sm'
-                                : 'border-2 border-stone-600 bg-stone-900/60 hover:border-stone-400'
-                            }`}
-                          >
-                            {isStruck && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                          </button>
+                        <div className="flex items-start justify-between gap-3">
+                          {/* Kiri: Checkbox & Senarai Item Stesen Ini */}
+                          <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                            {/* Checkbox Stesen (Ketik untuk tanda semua item stesen ini) */}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStationGroup(order.id, groupIndices)}
+                              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 transition-all cursor-pointer ${
+                                isGroupAllStruck
+                                  ? 'bg-emerald-600 border-2 border-emerald-500 text-white shadow-sm'
+                                  : 'border-2 border-stone-600 bg-stone-900/80 hover:border-orange-500'
+                              }`}
+                              title={isGroupAllStruck ? 'Tanda belum siap' : 'Tanda stesen ini siap'}
+                            >
+                              {isGroupAllStruck && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                            </button>
 
-                          {/* Item Details */}
-                          <div className="flex-1 min-w-0">
-                            {/* Header: Quantity + Name + Station Tag */}
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <span className={`font-black text-sm ${
-                                  isStruck ? 'line-through text-stone-500' : 'text-white'
-                                }`}>
-                                  <span className="text-orange-400 mr-1.5">
-                                    {item.quantity}{item.station === 'grill' ? 'x' : 'x'}
-                                  </span>
-                                  {item.name}
-                                </span>
-                              </div>
+                            {/* Senarai Item dalam Kad Stesen Ini */}
+                            <div className="flex-1 min-w-0 space-y-3">
+                              {group.items.map(({ item, originalIdx }) => {
+                                const itemKey = `${order.id}-${originalIdx}`;
+                                const isItemStruck = Boolean(struckItems[itemKey]);
+                                const { modifiers, specialRequest } = parseNotes(item.notes);
 
-                              {/* Station Tag Pill (e.g. GRILL, FRY, WOK) */}
-                              <span className={`text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-md border shrink-0 ${
-                                isStruck
-                                  ? 'bg-stone-900 border-stone-800 text-stone-600'
-                                  : 'bg-amber-950/40 border-amber-800/60 text-amber-300'
-                              }`}>
-                                {stationObj.label || stationObj.name}
-                              </span>
-                            </div>
-
-                            {/* Modifiers List (Bullet-style) */}
-                            {modifiers.length > 0 && (
-                              <ul className="mt-1 space-y-0.5 text-xs text-stone-400">
-                                {modifiers.map((mod, mIdx) => (
-                                  <li
-                                    key={mIdx}
-                                    className={`flex items-center gap-1.5 ${
-                                      isStruck ? 'line-through text-stone-600' : 'text-stone-300'
-                                    }`}
+                                return (
+                                  <div
+                                    key={itemKey}
+                                    onClick={() => handleToggleStrike(order.id, originalIdx)}
+                                    className="cursor-pointer select-none group"
                                   >
-                                    <span className="text-stone-600">•</span>
-                                    <span>{mod}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
+                                    {/* Kuantiti & Nama Item */}
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="min-w-0 font-black text-sm">
+                                        <span className="text-orange-400 mr-2">
+                                          {item.quantity}x
+                                        </span>
+                                        <span className={isItemStruck ? 'line-through text-stone-500' : 'text-white'}>
+                                          {item.name}
+                                        </span>
+                                      </div>
+                                    </div>
 
-                            {/* Special Request / Allergy Warning Box (Exact match to screenshot) */}
-                            {specialRequest && (
-                              <div className={`mt-2 p-2 rounded-xl text-[11px] font-bold flex items-center gap-2 border ${
-                                isStruck
-                                  ? 'bg-stone-900/60 border-stone-800 text-stone-600 line-through'
-                                  : 'bg-rose-950/40 border-rose-600/60 text-rose-300'
-                              }`}>
-                                <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${
-                                  isStruck ? 'text-stone-600' : 'text-rose-400'
-                                }`} />
-                                <span>⚠️ PERMINTAAN KHAS: {specialRequest.toUpperCase()}</span>
-                              </div>
-                            )}
+                                    {/* Modifiers (Bullet List) e.g. • Kuah Asing */}
+                                    {modifiers.length > 0 && (
+                                      <ul className="mt-0.5 ml-6 space-y-0.5 text-xs text-stone-400">
+                                        {modifiers.map((mod, mIdx) => (
+                                          <li
+                                            key={mIdx}
+                                            className={`flex items-center gap-1.5 ${
+                                              isItemStruck ? 'line-through text-stone-600' : 'text-stone-300'
+                                            }`}
+                                          >
+                                            <span className="text-stone-600">•</span>
+                                            <span>{mod}</span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    )}
+
+                                    {/* Special Request */}
+                                    {specialRequest && (
+                                      <div className={`mt-1.5 ml-6 p-2 rounded-xl text-[11px] font-bold flex items-center gap-2 border ${
+                                        isItemStruck
+                                          ? 'bg-stone-900/60 border-stone-800 text-stone-600 line-through'
+                                          : 'bg-rose-950/40 border-rose-600/60 text-rose-300'
+                                      }`}>
+                                        <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${
+                                          isItemStruck ? 'text-stone-600' : 'text-rose-400'
+                                        }`} />
+                                        <span>⚠️ PERMINTAAN KHAS: {specialRequest.toUpperCase()}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
+
+                          {/* Kanan: Badge Label Stesen (cth: ARANG (GRILL) / KUALI (WOK)) */}
+                          <span className={`text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-md border shrink-0 ${
+                            isGroupAllStruck
+                              ? 'bg-stone-900 border-stone-800 text-stone-600'
+                              : 'bg-amber-950/40 border-amber-800/60 text-amber-300'
+                          }`}>
+                            {group.stationLabel}
+                          </span>
                         </div>
                       </div>
                     );
