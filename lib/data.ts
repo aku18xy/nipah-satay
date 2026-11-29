@@ -1,4 +1,4 @@
-import { MenuItem, MenuCategory, KitchenStation, MeatIntakeRecord, SkeweringWorkerLog, ColdStorageInventory, Order } from './types';
+import { MenuItem, MenuCategory, KitchenStation, MeatIntakeRecord, SkeweringWorkerLog, ColdStorageInventory, Order, PosShift } from './types';
 
 export const INITIAL_CATEGORIES: MenuCategory[] = [
   { id: 'all', label: 'Semua', icon: '🔥', sortOrder: 0 },
@@ -894,3 +894,26 @@ export const INITIAL_ORDERS: Order[] = [
     createdAt: '16:30',
   },
 ];
+
+export const INITIAL_SHIFTS: PosShift[] = [
+  {
+    id: 'shift-prev-1',
+    cashierName: 'Kak Siti',
+    startTime: '2026-11-28T15:00:00.000Z',
+    endTime: '2026-11-28T23:00:00.000Z',
+    startingFloat: 200.00,
+    status: 'closed',
+    expectedCash: 685.50,
+    actualCash: 685.50,
+    cashDifference: 0.00,
+    cashSales: 485.50,
+    qrSales: 624.10,
+    cardSales: 175.00,
+    totalSales: 1284.60,
+    totalOrders: 32,
+    notes: 'Syif petang lancar. Wang telah diserah ke peti keselamatan.',
+    createdAt: '2026-11-28T15:00:00.000Z',
+    closedAt: '2026-11-28T23:00:00.000Z',
+  },
+];
+

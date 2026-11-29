@@ -6,7 +6,8 @@ import {
   INITIAL_STORAGE, 
   INITIAL_MENU_ITEMS, 
   INITIAL_CATEGORIES,
-  INITIAL_STATIONS
+  INITIAL_STATIONS,
+  INITIAL_SHIFTS
 } from '@/lib/data';
 import { 
   Order, 
@@ -15,7 +16,8 @@ import {
   ColdStorageInventory, 
   MenuItem, 
   MenuCategory,
-  KitchenStation
+  KitchenStation,
+  PosShift
 } from '@/lib/types';
 
 // Detect Neon Postgres connection string from any possible Vercel env variable name
@@ -51,6 +53,7 @@ let memoryStorage: ColdStorageInventory = { ...INITIAL_STORAGE };
 let memoryMenuItems: MenuItem[] = [...INITIAL_MENU_ITEMS];
 let memoryCategories: MenuCategory[] = [...INITIAL_CATEGORIES];
 let memoryStations: KitchenStation[] = [...INITIAL_STATIONS];
+let memoryShifts: PosShift[] = [...INITIAL_SHIFTS];
 
 // Initialize Database Schema if not exists
 export async function initDatabase() {
@@ -287,6 +290,54 @@ export async function initDatabase() {
           );
         `;
       }
+    }
+
+    // 8. Create pos_shifts table
+    await sql`
+      CREATE TABLE IF NOT EXISTS pos_shifts (
+        id VARCHAR(64) PRIMARY KEY,
+        cashier_name VARCHAR(128) NOT NULL,
+        start_time TEXT NOT NULL,
+        end_time TEXT,
+        starting_float NUMERIC(10, 2) NOT NULL DEFAULT 0,
+        status VARCHAR(32) NOT NULL DEFAULT 'open',
+        expected_cash NUMERIC(10, 2),
+        actual_cash NUMERIC(10, 2),
+        cash_difference NUMERIC(10, 2),
+        cash_sales NUMERIC(10, 2) DEFAULT 0,
+        qr_sales NUMERIC(10, 2) DEFAULT 0,
+        card_sales NUMERIC(10, 2) DEFAULT 0,
+        total_sales NUMERIC(10, 2) DEFAULT 0,
+        total_orders INTEGER DEFAULT 0,
+        notes TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        closed_at TIMESTAMPTZ
+      );
+    `;
+
+    // Seed pos_shifts if empty
+    try {
+      const existingShifts = await sql`SELECT count(*) FROM pos_shifts;`;
+      if (Number(existingShifts[0].count) === 0) {
+        for (const sh of INITIAL_SHIFTS) {
+          await sql`
+            INSERT INTO pos_shifts (
+              id, cashier_name, start_time, end_time, starting_float, status,
+              expected_cash, actual_cash, cash_difference, cash_sales, qr_sales,
+              card_sales, total_sales, total_orders, notes, created_at, closed_at
+            ) VALUES (
+              ${sh.id}, ${sh.cashierName}, ${sh.startTime}, ${sh.endTime || null},
+              ${sh.startingFloat}, ${sh.status}, ${sh.expectedCash || null},
+              ${sh.actualCash || null}, ${sh.cashDifference || null},
+              ${sh.cashSales || 0}, ${sh.qrSales || 0}, ${sh.cardSales || 0},
+              ${sh.totalSales || 0}, ${sh.totalOrders || 0}, ${sh.notes || null},
+              ${sh.createdAt}, ${sh.closedAt || null}
+            ) ON CONFLICT (id) DO NOTHING;
+          `;
+        }
+      }
+    } catch (e) {
+      // ignore
     }
 
     return { success: true, mode: 'neon', message: 'Neon Postgres tables and seed initialized' };
@@ -855,3 +906,171 @@ export async function deleteDbStation(id: string): Promise<boolean> {
     return true;
   }
 }
+
+// ----------------- POS SHIFTS SERVICE -----------------
+export async function getDbShifts(): Promise<PosShift[]> {
+  const sql = getSql();
+  if (!sql) return memoryShifts;
+
+  try {
+    await initDatabase();
+    const rows = await sql`
+      SELECT 
+        id,
+        cashier_name as "cashierName",
+        start_time as "startTime",
+        end_time as "endTime",
+        starting_float::float as "startingFloat",
+        status,
+        expected_cash::float as "expectedCash",
+        actual_cash::float as "actualCash",
+        cash_difference::float as "cashDifference",
+        cash_sales::float as "cashSales",
+        qr_sales::float as "qrSales",
+        card_sales::float as "cardSales",
+        total_sales::float as "totalSales",
+        total_orders as "totalOrders",
+        notes,
+        created_at as "createdAt",
+        closed_at as "closedAt"
+      FROM pos_shifts
+      ORDER BY created_at DESC;
+    `;
+    return rows as PosShift[];
+  } catch (e) {
+    console.warn('Fallback to memory shifts on getDbShifts:', e);
+    return memoryShifts;
+  }
+}
+
+export async function getDbActiveShift(): Promise<PosShift | null> {
+  const sql = getSql();
+  if (!sql) {
+    return memoryShifts.find((s) => s.status === 'open') || null;
+  }
+
+  try {
+    await initDatabase();
+    const rows = await sql`
+      SELECT 
+        id,
+        cashier_name as "cashierName",
+        start_time as "startTime",
+        end_time as "endTime",
+        starting_float::float as "startingFloat",
+        status,
+        expected_cash::float as "expectedCash",
+        actual_cash::float as "actualCash",
+        cash_difference::float as "cashDifference",
+        cash_sales::float as "cashSales",
+        qr_sales::float as "qrSales",
+        card_sales::float as "cardSales",
+        total_sales::float as "totalSales",
+        total_orders as "totalOrders",
+        notes,
+        created_at as "createdAt",
+        closed_at as "closedAt"
+      FROM pos_shifts
+      WHERE status = 'open'
+      ORDER BY created_at DESC
+      LIMIT 1;
+    `;
+    return (rows[0] as PosShift) || null;
+  } catch (e) {
+    console.warn('Fallback to memory shifts on getDbActiveShift:', e);
+    return memoryShifts.find((s) => s.status === 'open') || null;
+  }
+}
+
+export async function createDbShift(shift: PosShift): Promise<PosShift> {
+  const sql = getSql();
+  if (!sql) {
+    memoryShifts = [shift, ...memoryShifts];
+    return shift;
+  }
+
+  try {
+    await initDatabase();
+    await sql`
+      INSERT INTO pos_shifts (
+        id, cashier_name, start_time, end_time, starting_float, status,
+        expected_cash, actual_cash, cash_difference, cash_sales, qr_sales,
+        card_sales, total_sales, total_orders, notes, created_at
+      ) VALUES (
+        ${shift.id}, ${shift.cashierName}, ${shift.startTime}, ${shift.endTime || null},
+        ${shift.startingFloat}, ${shift.status}, ${shift.expectedCash || null},
+        ${shift.actualCash || null}, ${shift.cashDifference || null},
+        ${shift.cashSales || 0}, ${shift.qrSales || 0}, ${shift.cardSales || 0},
+        ${shift.totalSales || 0}, ${shift.totalOrders || 0}, ${shift.notes || null},
+        NOW()
+      );
+    `;
+    return shift;
+  } catch (e) {
+    console.warn('Fallback createDbShift memory:', e);
+    memoryShifts = [shift, ...memoryShifts];
+    return shift;
+  }
+}
+
+export async function updateDbShift(id: string, updates: Partial<PosShift>): Promise<PosShift | null> {
+  const sql = getSql();
+  if (!sql) {
+    const idx = memoryShifts.findIndex((s) => s.id === id);
+    if (idx === -1) return null;
+    memoryShifts[idx] = { ...memoryShifts[idx], ...updates };
+    return memoryShifts[idx];
+  }
+
+  try {
+    await initDatabase();
+    await sql`
+      UPDATE pos_shifts
+      SET 
+        status = COALESCE(${updates.status}, status),
+        end_time = COALESCE(${updates.endTime}, end_time),
+        expected_cash = COALESCE(${updates.expectedCash}, expected_cash),
+        actual_cash = COALESCE(${updates.actualCash}, actual_cash),
+        cash_difference = COALESCE(${updates.cashDifference}, cash_difference),
+        cash_sales = COALESCE(${updates.cashSales}, cash_sales),
+        qr_sales = COALESCE(${updates.qrSales}, qr_sales),
+        card_sales = COALESCE(${updates.cardSales}, card_sales),
+        total_sales = COALESCE(${updates.totalSales}, total_sales),
+        total_orders = COALESCE(${updates.totalOrders}, total_orders),
+        notes = COALESCE(${updates.notes}, notes),
+        closed_at = ${updates.status === 'closed' ? updates.closedAt || new Date().toISOString() : null}
+      WHERE id = ${id};
+    `;
+
+    const updated = await sql`
+      SELECT 
+        id,
+        cashier_name as "cashierName",
+        start_time as "startTime",
+        end_time as "endTime",
+        starting_float::float as "startingFloat",
+        status,
+        expected_cash::float as "expectedCash",
+        actual_cash::float as "actualCash",
+        cash_difference::float as "cashDifference",
+        cash_sales::float as "cashSales",
+        qr_sales::float as "qrSales",
+        card_sales::float as "cardSales",
+        total_sales::float as "totalSales",
+        total_orders as "totalOrders",
+        notes,
+        created_at as "createdAt",
+        closed_at as "closedAt"
+      FROM pos_shifts
+      WHERE id = ${id};
+    `;
+    return (updated[0] as PosShift) || null;
+  } catch (e) {
+    console.warn('Fallback updateDbShift memory:', e);
+    const idx = memoryShifts.findIndex((s) => s.id === id);
+    if (idx === -1) return null;
+    memoryShifts[idx] = { ...memoryShifts[idx], ...updates };
+    return memoryShifts[idx];
+  }
+}
+

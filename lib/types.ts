@@ -113,3 +113,24 @@ export interface ColdStorageInventory {
   bambooSkewersLeft: number;
   charcoalBagsLeft: number;
 }
+
+export interface PosShift {
+  id: string;
+  cashierName: string;
+  startTime: string; // ISO string or formatted date
+  endTime?: string;
+  startingFloat: number; // e.g. RM 100 / RM 200 (modal tunai laci)
+  status: 'open' | 'closed';
+  expectedCash?: number; // startingFloat + cashSales
+  actualCash?: number; // cash counted at end shift
+  cashDifference?: number; // actualCash - expectedCash (0 = seimbang, negatif = kurang, positif = lebih)
+  cashSales?: number;
+  qrSales?: number;
+  cardSales?: number;
+  totalSales?: number;
+  totalOrders?: number;
+  notes?: string;
+  createdAt: string;
+  closedAt?: string;
+}
+

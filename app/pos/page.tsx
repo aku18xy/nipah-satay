@@ -22,11 +22,21 @@ import {
   ChevronUp,
   X,
   Thermometer,
-  Layers
+  Layers,
+  KeyRound,
+  Lock,
+  Unlock,
+  Receipt,
+  History,
+  Coins,
+  Calculator,
+  AlertTriangle,
+  Copy,
+  Calendar
 } from 'lucide-react';
 import RadialThumbArc from '@/components/RadialThumbArc';
 import { INITIAL_MENU_ITEMS, INITIAL_ORDERS } from '@/lib/data';
-import { MenuItem, Category, OrderItem, Order } from '@/lib/types';
+import { MenuItem, Category, OrderItem, Order, PosShift } from '@/lib/types';
 
 // Senarai Meja Restoran Nipah Satay (Format Minimalis)
 const RESTAURANT_TABLES = [
@@ -191,6 +201,249 @@ export default function PosPage() {
   const [cashTendered, setCashTendered] = useState<number>(0);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
 
+  // ========================================================
+  // PENGURUSAN SYIF POS (START SHIFT / END SHIFT)
+  // ========================================================
+  const [activeShift, setActiveShift] = useState<PosShift | null>(null);
+  const [allShifts, setAllShifts] = useState<PosShift[]>([]);
+  const [startShiftModalOpen, setStartShiftModalOpen] = useState(false);
+  const [endShiftModalOpen, setEndShiftModalOpen] = useState(false);
+  const [shiftHistoryModalOpen, setShiftHistoryModalOpen] = useState(false);
+  const [isSubmittingShift, setIsSubmittingShift] = useState(false);
+
+  // Form Mula Syif
+  const [shiftCashierInput, setShiftCashierInput] = useState('Kak Siti');
+  const [shiftFloatInput, setShiftFloatInput] = useState<number>(200);
+  const [shiftStartNotes, setShiftStartNotes] = useState('');
+
+  // Form Tutup Syif
+  const [shiftActualCashInput, setShiftActualCashInput] = useState<number>(0);
+  const [shiftEndNotes, setShiftEndNotes] = useState('');
+  const [showDenomCalc, setShowDenomCalc] = useState(false);
+  const [denoms, setDenoms] = useState<{ [key: string]: number }>({
+    '100': 0,
+    '50': 0,
+    '20': 0,
+    '10': 0,
+    '5': 0,
+    '1': 0,
+    coin: 0,
+  });
+
+  const updateDenom = (key: string, count: number) => {
+    const val = Math.max(0, count);
+    const newDenoms = { ...denoms, [key]: val };
+    setDenoms(newDenoms);
+    const total = 
+      (newDenoms['100'] || 0) * 100 +
+      (newDenoms['50'] || 0) * 50 +
+      (newDenoms['20'] || 0) * 20 +
+      (newDenoms['10'] || 0) * 10 +
+      (newDenoms['5'] || 0) * 5 +
+      (newDenoms['1'] || 0) * 1 +
+      (newDenoms['coin'] || 0);
+    setShiftActualCashInput(Number(total.toFixed(2)));
+  };
+
+  // Kiraan metrik jualan semasa syif
+  const getShiftMetrics = useCallback((shift: PosShift | null, orders: Order[]) => {
+    if (!shift) {
+      return {
+        cashSales: 0,
+        qrSales: 0,
+        cardSales: 0,
+        totalSales: 0,
+        totalOrders: 0,
+        expectedCash: 0,
+      };
+    }
+
+    const shiftStartMs = new Date(shift.startTime).getTime();
+    const paidOrders = orders.filter((o) => {
+      if (!o.isPaid || o.status === 'cancelled') return false;
+      if (o.completedAt) {
+        const compMs = new Date(o.completedAt).getTime();
+        if (!isNaN(compMs) && compMs < shiftStartMs) return false;
+      }
+      return true;
+    });
+
+    const cashSales = paidOrders
+      .filter((o) => o.paymentMethod === 'cash')
+      .reduce((sum, o) => sum + (o.total || 0), 0);
+
+    const qrSales = paidOrders
+      .filter((o) => o.paymentMethod === 'duitnow_qr')
+      .reduce((sum, o) => sum + (o.total || 0), 0);
+
+    const cardSales = paidOrders
+      .filter((o) => o.paymentMethod === 'card')
+      .reduce((sum, o) => sum + (o.total || 0), 0);
+
+    const totalSales = cashSales + qrSales + cardSales;
+    const totalOrders = paidOrders.length;
+    const expectedCash = Number(((shift.startingFloat || 0) + cashSales).toFixed(2));
+
+    return {
+      cashSales,
+      qrSales,
+      cardSales,
+      totalSales,
+      totalOrders,
+      expectedCash,
+      paidOrders,
+    };
+  }, []);
+
+  const fetchShifts = useCallback(async () => {
+    try {
+      const res = await fetch('/api/shifts', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setActiveShift(data.activeShift || null);
+        if (Array.isArray(data.allShifts)) {
+          setAllShifts(data.allShifts);
+        }
+      }
+    } catch (e) {
+      try {
+        const cached = localStorage.getItem('nipah_active_shift');
+        if (cached) {
+          setActiveShift(JSON.parse(cached));
+        }
+      } catch {}
+    }
+  }, []);
+
+  const handleStartShift = async () => {
+    if (!shiftCashierInput.trim()) {
+      showIslandNotification('⚠️ Sila masukkan nama juruwang!');
+      return;
+    }
+    setIsSubmittingShift(true);
+    try {
+      const res = await fetch('/api/shifts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cashierName: shiftCashierInput.trim(),
+          startingFloat: Number(shiftFloatInput) || 0,
+          notes: shiftStartNotes.trim(),
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setActiveShift(data.shift);
+        setAllShifts((prev) => [data.shift, ...prev]);
+        try {
+          localStorage.setItem('nipah_active_shift', JSON.stringify(data.shift));
+        } catch {}
+        setStartShiftModalOpen(false);
+        showIslandNotification(`🟢 Syif ${data.shift.cashierName} dibuka! Modal: RM ${data.shift.startingFloat.toFixed(2)}`);
+      } else {
+        showIslandNotification('❌ Gagal memulakan syif');
+      }
+    } catch (e) {
+      showIslandNotification('❌ Ralat memulakan syif');
+    } finally {
+      setIsSubmittingShift(false);
+    }
+  };
+
+  const handleOpenEndShiftModal = () => {
+    if (!activeShift) return;
+    const metrics = getShiftMetrics(activeShift, liveOrders);
+    setShiftActualCashInput(metrics.expectedCash);
+    setShowDenomCalc(false);
+    setShiftEndNotes('');
+    setEndShiftModalOpen(true);
+  };
+
+  const handleEndShift = async () => {
+    if (!activeShift) return;
+    setIsSubmittingShift(true);
+    try {
+      const metrics = getShiftMetrics(activeShift, liveOrders);
+      const actual = Number(shiftActualCashInput) || 0;
+      const diff = Number((actual - metrics.expectedCash).toFixed(2));
+
+      const res = await fetch(`/api/shifts/${activeShift.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'end',
+          actualCash: actual,
+          expectedCash: metrics.expectedCash,
+          cashDifference: diff,
+          cashSales: metrics.cashSales,
+          qrSales: metrics.qrSales,
+          cardSales: metrics.cardSales,
+          totalSales: metrics.totalSales,
+          totalOrders: metrics.totalOrders,
+          notes: shiftEndNotes.trim(),
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setActiveShift(null);
+        setAllShifts((prev) =>
+          prev.map((s) => (s.id === activeShift.id ? data.shift : s))
+        );
+        try {
+          localStorage.removeItem('nipah_active_shift');
+        } catch {}
+        setEndShiftModalOpen(false);
+        const tallyMsg = diff === 0 ? 'Tally' : diff > 0 ? `+RM ${diff.toFixed(2)}` : `-RM ${Math.abs(diff).toFixed(2)}`;
+        showIslandNotification(`🏁 Syif ${activeShift.cashierName} ditutup! Tunai: RM ${actual.toFixed(2)} (${tallyMsg})`);
+      } else {
+        showIslandNotification('❌ Gagal menutup syif');
+      }
+    } catch (e) {
+      showIslandNotification('❌ Ralat menutup syif');
+    } finally {
+      setIsSubmittingShift(false);
+    }
+  };
+
+  const handlePrintOrCopyZReport = () => {
+    if (!activeShift) return;
+    const metrics = getShiftMetrics(activeShift, liveOrders);
+    const actual = Number(shiftActualCashInput) || 0;
+    const diff = Number((actual - metrics.expectedCash).toFixed(2));
+
+    const text = `
+========================================
+       NIPAH SATAY™ - SLIP TUTUP SYIF
+========================================
+Tarikh: ${new Date().toLocaleDateString('ms-MY')}
+Masa Syif: ${new Date(activeShift.startTime).toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' })} - ${new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' })}
+Juruwang: ${activeShift.cashierName}
+----------------------------------------
+Modal Permulaan (Float) : RM ${activeShift.startingFloat.toFixed(2)}
+Jualan Tunai (Cash)     : RM ${metrics.cashSales.toFixed(2)}
+Jualan DuitNow QR       : RM ${metrics.qrSales.toFixed(2)}
+Jualan Kad / PayWave    : RM ${metrics.cardSales.toFixed(2)}
+----------------------------------------
+JUMLAH JUALAN KASAR     : RM ${metrics.totalSales.toFixed(2)}
+Jumlah Pesanan          : ${metrics.totalOrders} pesanan
+----------------------------------------
+Jangkaan Tunai Laci     : RM ${metrics.expectedCash.toFixed(2)}
+Tunai Sebenar Dikira    : RM ${actual.toFixed(2)}
+Varians / Beza          : RM ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} (${diff === 0 ? 'SEIMBANG/TALLY' : diff > 0 ? 'LEBIH' : 'KURANG'})
+----------------------------------------
+Nota: ${shiftEndNotes || 'Tiada'}
+========================================
+`.trim();
+
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      showIslandNotification('📋 Slip Tutup Syif disalin ke papan klip!');
+    } else {
+      showIslandNotification('Slip dijana!');
+    }
+  };
+
   // Ambil pesanan aktif & data menu dari Neon Postgres
   const fetchOrders = useCallback(async () => {
     try {
@@ -222,9 +475,10 @@ export default function PosPage() {
   useEffect(() => {
     fetchOrders();
     fetchMenuData();
+    fetchShifts();
     const interval = setInterval(fetchOrders, 4000);
     return () => clearInterval(interval);
-  }, [fetchOrders, fetchMenuData]);
+  }, [fetchOrders, fetchMenuData, fetchShifts]);
 
   // Semak pesanan aktif semasa:
   // - Bagi 'dine_in': Semak meja semasa
@@ -702,6 +956,98 @@ export default function PosPage() {
             )}
           </div>
 
+          {/* ======================================================== */}
+          {/* BAR SYIF KAUNTER (START SHIFT / END SHIFT STATUS BAR)     */}
+          {/* ======================================================== */}
+          <div className="max-w-xl mx-auto w-full px-2">
+            {!activeShift ? (
+              <div className="rounded-2xl p-2.5 sm:p-3 bg-gradient-to-r from-amber-950/70 via-stone-900 to-amber-950/70 border border-amber-500/50 flex items-center justify-between gap-2 shadow-lg">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+                    <Lock className="w-4 h-4 animate-pulse" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-white flex items-center gap-1.5">
+                      <span>Syif Kaunter Belum Dibuka</span>
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono font-bold">
+                        Tutup
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-stone-400 truncate">
+                      Buka syif untuk rekod juruwang & modal laci
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShiftHistoryModalOpen(true)}
+                    className="p-2 rounded-xl text-stone-400 hover:text-white neu-btn text-xs"
+                    title="Sejarah Syif Lepas"
+                  >
+                    <History className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShiftCashierInput('Kak Siti');
+                      setShiftFloatInput(200);
+                      setShiftStartNotes('');
+                      setStartShiftModalOpen(true);
+                    }}
+                    className="px-3 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-white shadow-neu-orange flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer border border-orange-400/40"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Mula Syif</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl p-2.5 sm:p-3 bg-[#181512] border border-orange-500/50 flex items-center justify-between gap-2 shadow-md">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-black text-white truncate">
+                        Syif: {activeShift.cashierName}
+                      </span>
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">
+                        Aktif
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] text-stone-400 mt-0.5">
+                      <span>Float: <strong className="text-stone-200 font-mono">RM {activeShift.startingFloat.toFixed(2)}</strong></span>
+                      <span>•</span>
+                      <span>Jualan: <strong className="text-orange-400 font-mono">RM {getShiftMetrics(activeShift, liveOrders).totalSales.toFixed(2)}</strong></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShiftHistoryModalOpen(true)}
+                    className="p-2 rounded-xl text-stone-400 hover:text-white neu-btn text-xs"
+                    title="Sejarah Syif Lepas"
+                  >
+                    <History className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenEndShiftModal}
+                    className="px-3 py-1.5 rounded-xl text-xs font-black bg-stone-800 hover:bg-stone-700 text-stone-100 border border-stone-700 flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer shadow-sm hover:border-orange-500/40"
+                  >
+                    <Receipt className="w-3.5 h-3.5 text-orange-400" />
+                    <span>Tutup Syif</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Grid Meja 4 Sebaris (Square, Soft Neumorphic) */}
           <div className="grid grid-cols-4 gap-2 sm:gap-3">
             {RESTAURANT_TABLES.map((tbl) => {
@@ -1082,8 +1428,29 @@ export default function PosPage() {
                   )}
                 </div>
 
-                {/* Pengimbang Kanan (Spacer Halimunan) */}
-                <div className="w-8 h-8 shrink-0" aria-hidden="true" />
+                {/* Pengimbang Kanan: Butang Syif Pantas */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeShift) {
+                      handleOpenEndShiftModal();
+                    } else {
+                      setShiftCashierInput('Kak Siti');
+                      setShiftFloatInput(200);
+                      setShiftStartNotes('');
+                      setStartShiftModalOpen(true);
+                    }
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shrink-0 transition-all active:scale-95 cursor-pointer ${
+                    activeShift
+                      ? 'neu-inset-sm text-emerald-400 hover:text-white'
+                      : 'neu-btn text-amber-400 border border-amber-500/40 hover:text-white'
+                  }`}
+                  title={activeShift ? `Syif: ${activeShift.cashierName} (Ketik untuk tutup syif)` : 'Syif belum dibuka'}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${activeShift ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]' : 'bg-amber-400 animate-pulse'}`} />
+                  <span className="truncate max-w-[65px]">{activeShift ? activeShift.cashierName : 'Buka Syif'}</span>
+                </button>
               </div>
             )}
           </div>
@@ -1734,6 +2101,525 @@ export default function PosPage() {
                 </>
               )}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL MULA SYIF (START SHIFT)                            */}
+      {/* ======================================================== */}
+      {startShiftModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 animate-fadeIn">
+          <div className="fixed inset-0 -z-10" onClick={() => setStartShiftModalOpen(false)} />
+          <div className="w-full max-w-xl rounded-3xl p-4 sm:p-5 max-h-[88vh] flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311] text-stone-100 animate-fadeIn relative">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-2 border-b border-stone-800/80 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white shadow-neu-orange shrink-0">
+                  <KeyRound className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-sm text-white">
+                    Mula Syif Kaunter (Start Shift)
+                  </h3>
+                  <span className="text-xs text-stone-400">
+                    Buka laci tunai & tetapkan juruwang bertugas
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStartShiftModalOpen(false)}
+                className="p-1.5 rounded-full neu-btn text-stone-400 hover:text-white text-xs flex items-center gap-1 shrink-0"
+                title="Tutup"
+              >
+                <ChevronDown className="w-4 h-4 text-orange-400" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5 overflow-y-auto pr-1 text-xs">
+              {/* 1. Nama Juruwang */}
+              <div className="space-y-1.5">
+                <label className="text-stone-300 font-bold block text-xs">
+                  Nama Juruwang / Staf Bertugas:
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {['Kak Siti', 'Ahmad', 'Pak Mat', 'Kasir 1', 'Kasir 2'].map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => setShiftCashierInput(name)}
+                      className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all active:scale-95 ${
+                        shiftCashierInput === name
+                          ? 'neu-btn-primary shadow-neu-orange text-white'
+                          : 'neu-btn text-stone-300'
+                      }`}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={shiftCashierInput}
+                  onChange={(e) => setShiftCashierInput(e.target.value)}
+                  placeholder="Atau taip nama juruwang..."
+                  className="w-full mt-1 px-3 py-2.5 rounded-xl neu-inset-sm bg-transparent text-white placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-orange-500 text-xs font-semibold"
+                />
+              </div>
+
+              {/* 2. Modal Permulaan (Starting Float) */}
+              <div className="space-y-1.5">
+                <label className="text-stone-300 font-bold block text-xs">
+                  Modal Permulaan Laci Tunai (Float / Wang Tukar):
+                </label>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[50, 100, 150, 200, 300].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setShiftFloatInput(amt)}
+                      className={`py-2 rounded-xl font-mono font-bold text-xs transition-all active:scale-95 ${
+                        shiftFloatInput === amt
+                          ? 'neu-btn-primary shadow-neu-orange text-white'
+                          : 'neu-btn text-stone-300'
+                      }`}
+                    >
+                      RM {amt}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 mt-1 px-3 py-2 rounded-xl neu-inset-sm">
+                  <span className="font-mono font-bold text-orange-400 text-xs">RM</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="5"
+                    value={shiftFloatInput || ''}
+                    onChange={(e) => setShiftFloatInput(Number(e.target.value) || 0)}
+                    placeholder="200.00"
+                    className="w-full bg-transparent text-white font-mono font-black text-sm focus:outline-none"
+                  />
+                </div>
+                <p className="text-[11px] text-stone-400 italic">
+                  *Wang fizikal permulaan yang dimasukkan ke dalam laci sebelum transaksi bermula.
+                </p>
+              </div>
+
+              {/* 3. Catatan Pembukaan (Pilihan) */}
+              <div className="space-y-1">
+                <label className="text-stone-400 font-bold block text-xs">
+                  Catatan Pembukaan (Pilihan):
+                </label>
+                <input
+                  type="text"
+                  value={shiftStartNotes}
+                  onChange={(e) => setShiftStartNotes(e.target.value)}
+                  placeholder="Cth: Duit syiling mencukupi, mesin kad & scanner siap..."
+                  className="w-full px-3 py-2.5 rounded-xl neu-inset-sm bg-transparent text-white placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-orange-500 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Butang Buka Syif */}
+            <button
+              type="button"
+              onClick={handleStartShift}
+              disabled={isSubmittingShift || !shiftCashierInput.trim()}
+              className="w-full py-3.5 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-neu-green border border-emerald-400/40 active:scale-95 neu-btn-emerald text-white hover:brightness-110 cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>{isSubmittingShift ? 'Membuka Syif...' : 'Buka Syif Sekarang'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL TUTUP SYIF & IMBANG TUNAI (END SHIFT)              */}
+      {/* ======================================================== */}
+      {endShiftModalOpen && activeShift && (() => {
+        const metrics = getShiftMetrics(activeShift, liveOrders);
+        const actual = Number(shiftActualCashInput) || 0;
+        const diff = Number((actual - metrics.expectedCash).toFixed(2));
+        const startTimeStr = new Date(activeShift.startTime).toLocaleTimeString('ms-MY', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 animate-fadeIn">
+            <div className="fixed inset-0 -z-10" onClick={() => setEndShiftModalOpen(false)} />
+            <div className="w-full max-w-xl rounded-3xl p-4 sm:p-5 max-h-[90vh] flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311] text-stone-100 animate-fadeIn relative">
+              {/* Header */}
+              <div className="flex items-center justify-between pb-2 border-b border-stone-800/80 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white shadow-neu-orange shrink-0">
+                    <Receipt className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-sm text-white">
+                      Tutup Syif & Imbang Tunai (End Shift)
+                    </h3>
+                    <span className="text-xs text-stone-400">
+                      Juruwang: <strong className="text-white">{activeShift.cashierName}</strong> • Bermula: {startTimeStr}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEndShiftModalOpen(false)}
+                  className="p-1.5 rounded-full neu-btn text-stone-400 hover:text-white text-xs flex items-center gap-1 shrink-0"
+                  title="Tutup"
+                >
+                  <ChevronDown className="w-4 h-4 text-orange-400" />
+                </button>
+              </div>
+
+              {/* Scrollable content */}
+              <div className="space-y-3 overflow-y-auto pr-1 text-xs">
+                {/* 1. Ringkasan Jualan Syif Ini */}
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider block">
+                    1. Ringkasan Jualan Syif Ini
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="neu-inset-sm p-2.5 rounded-xl text-center">
+                      <span className="text-[10px] text-stone-400 block">Modal Float</span>
+                      <span className="font-mono font-bold text-xs text-stone-200">
+                        RM {activeShift.startingFloat.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="neu-inset-sm p-2.5 rounded-xl text-center">
+                      <span className="text-[10px] text-stone-400 block">Jualan Tunai</span>
+                      <span className="font-mono font-bold text-xs text-emerald-400">
+                        RM {metrics.cashSales.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="neu-inset-sm p-2.5 rounded-xl text-center">
+                      <span className="text-[10px] text-stone-400 block">DuitNow QR</span>
+                      <span className="font-mono font-bold text-xs text-rose-400">
+                        RM {metrics.qrSales.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="neu-inset-sm p-2.5 rounded-xl text-center">
+                      <span className="text-[10px] text-stone-400 block">Terminal Kad</span>
+                      <span className="font-mono font-bold text-xs text-sky-400">
+                        RM {metrics.cardSales.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="neu-inset-sm p-2.5 rounded-xl flex items-center justify-between text-xs font-black">
+                    <span className="text-orange-400">Jumlah Jualan Kasar:</span>
+                    <div className="text-right">
+                      <span className="font-mono text-sm text-orange-400">
+                        RM {metrics.totalSales.toFixed(2)}
+                      </span>
+                      <span className="text-[10px] text-stone-400 block font-normal">
+                        ({metrics.totalOrders} pesanan selesai)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Audit Tunai Laci (Expected vs Actual) */}
+                <div className="space-y-2 pt-1 border-t border-stone-800/80">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider block">
+                      2. Audit Tunai Fizikal Laci
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowDenomCalc(!showDenomCalc)}
+                      className="text-[10px] font-bold text-orange-400 hover:text-orange-300 flex items-center gap-1 cursor-pointer"
+                    >
+                      <Calculator className="w-3 h-3" />
+                      <span>{showDenomCalc ? 'Tutup Kalkulator Wang' : 'Kalkulator Pecahan Wang'}</span>
+                    </button>
+                  </div>
+
+                  {/* Kalkulator Pecahan Wang Kertas (Optional Accordion) */}
+                  {showDenomCalc && (
+                    <div className="neu-inset-sm p-3 rounded-2xl space-y-2 animate-fadeIn">
+                      <div className="text-[11px] font-bold text-stone-300 flex items-center justify-between">
+                        <span>Kira Keping Wang Kertas:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDenoms({ '100': 0, '50': 0, '20': 0, '10': 0, '5': 0, '1': 0, coin: 0 });
+                            setShiftActualCashInput(0);
+                          }}
+                          className="text-[10px] text-stone-400 hover:text-rose-400"
+                        >
+                          Reset
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                        {[
+                          { key: '100', label: 'RM 100' },
+                          { key: '50', label: 'RM 50' },
+                          { key: '20', label: 'RM 20' },
+                          { key: '10', label: 'RM 10' },
+                          { key: '5', label: 'RM 5' },
+                          { key: '1', label: 'RM 1' },
+                        ].map((d) => (
+                          <div key={d.key} className="flex items-center gap-1.5 bg-[#141210] p-1.5 rounded-xl border border-stone-800">
+                            <span className="font-mono text-[10px] text-orange-400 w-12 font-bold">{d.label}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={denoms[d.key] || ''}
+                              onChange={(e) => updateDenom(d.key, parseInt(e.target.value) || 0)}
+                              placeholder="0"
+                              className="w-full bg-transparent text-white font-mono text-xs text-center focus:outline-none"
+                            />
+                          </div>
+                        ))}
+                        <div className="col-span-2 sm:col-span-1 flex items-center gap-1.5 bg-[#141210] p-1.5 rounded-xl border border-stone-800">
+                          <span className="font-mono text-[10px] text-amber-400 w-14 font-bold">Syiling RM</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={denoms['coin'] || ''}
+                            onChange={(e) => updateDenom('coin', parseFloat(e.target.value) || 0)}
+                            placeholder="0.00"
+                            className="w-full bg-transparent text-white font-mono text-xs text-center focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Input Tunai Sebenar */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="neu-inset-sm p-3 rounded-2xl">
+                      <span className="text-[10px] text-stone-400 block">Jangkaan Tunai Laci</span>
+                      <span className="text-[10px] text-stone-500 block italic">(Float + Jualan Tunai)</span>
+                      <span className="font-mono font-black text-sm sm:text-base text-white mt-1 block">
+                        RM {metrics.expectedCash.toFixed(2)}
+                      </span>
+                    </div>
+
+                    <div className="neu-inset-sm p-3 rounded-2xl">
+                      <span className="text-[10px] text-stone-400 block">Tunai Sebenar Dikira</span>
+                      <span className="text-[10px] text-stone-500 block italic">(Kira wang fizikal)</span>
+                      <div className="flex items-center gap-1 mt-1">
+                        <span className="font-mono font-bold text-orange-400 text-xs">RM</span>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={shiftActualCashInput || ''}
+                          onChange={(e) => setShiftActualCashInput(Number(e.target.value) || 0)}
+                          className="w-full bg-transparent font-mono font-black text-sm sm:text-base text-emerald-400 focus:outline-none"
+                          placeholder="0.00"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Penunjuk Varians / Beza */}
+                  <div
+                    className={`p-3 rounded-2xl border text-xs font-bold flex items-center justify-between ${
+                      diff === 0
+                        ? 'bg-emerald-950/40 border-emerald-500/50 text-emerald-400'
+                        : diff < 0
+                        ? 'bg-rose-950/40 border-rose-500/50 text-rose-400'
+                        : 'bg-amber-950/40 border-amber-500/50 text-amber-400'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      {diff === 0 ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      ) : diff < 0 ? (
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <Coins className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>
+                        {diff === 0
+                          ? 'Seimbang (Tally): Tunai fizikal tepat!'
+                          : diff < 0
+                          ? `Kurang Tunai: Fizikal kurang RM ${Math.abs(diff).toFixed(2)}`
+                          : `Lebih Tunai: Fizikal lebih RM ${diff.toFixed(2)}`}
+                      </span>
+                    </div>
+                    <span className="font-mono font-black text-sm">
+                      {diff >= 0 ? '+' : ''}{diff.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 3. Catatan Penutup */}
+                <div className="space-y-1 pt-1 border-t border-stone-800/80">
+                  <label className="text-stone-400 font-bold block text-xs">
+                    Catatan Penutup (Pilihan):
+                  </label>
+                  <input
+                    type="text"
+                    value={shiftEndNotes}
+                    onChange={(e) => setShiftEndNotes(e.target.value)}
+                    placeholder="Cth: Tunai RM685 diserah ke peti keselamatan..."
+                    className="w-full px-3 py-2.5 rounded-xl neu-inset-sm bg-transparent text-white placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-orange-500 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Butang Tindakan Bawah */}
+              <div className="grid grid-cols-2 gap-2 pt-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={handlePrintOrCopyZReport}
+                  className="py-3 rounded-2xl neu-btn font-bold text-xs text-stone-200 hover:text-white flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+                  title="Salin ringkasan ke papan klip"
+                >
+                  <Copy className="w-3.5 h-3.5 text-orange-400" />
+                  <span>Salin Slip Z</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleEndShift}
+                  disabled={isSubmittingShift}
+                  className="py-3 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all shadow-neu-orange border border-orange-400/40 active:scale-95 neu-btn-primary text-white hover:brightness-110 cursor-pointer disabled:opacity-50"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>{isSubmittingShift ? 'Menutup Syif...' : 'Sahkan Tutup Syif'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ======================================================== */}
+      {/* MODAL SEJARAH SYIF (SHIFT HISTORY)                       */}
+      {/* ======================================================== */}
+      {shiftHistoryModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 animate-fadeIn">
+          <div className="fixed inset-0 -z-10" onClick={() => setShiftHistoryModalOpen(false)} />
+          <div className="w-full max-w-xl rounded-3xl p-4 sm:p-5 max-h-[85vh] flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311] text-stone-100 animate-fadeIn relative">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-2 border-b border-stone-800/80 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white shadow-neu-orange shrink-0">
+                  <History className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-sm text-white">
+                    Sejarah Syif Kaunter
+                  </h3>
+                  <span className="text-xs text-stone-400">
+                    Rekod buka / tutup syif lepas
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShiftHistoryModalOpen(false)}
+                className="p-1.5 rounded-full neu-btn text-stone-400 hover:text-white text-xs flex items-center gap-1 shrink-0"
+                title="Tutup"
+              >
+                <ChevronDown className="w-4 h-4 text-orange-400" />
+              </button>
+            </div>
+
+            {/* List */}
+            <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[60vh] text-xs">
+              {allShifts.length === 0 ? (
+                <div className="text-center py-8 text-stone-500 text-xs">
+                  Tiada rekod syif ditemui.
+                </div>
+              ) : (
+                allShifts.map((s) => {
+                  const sDate = new Date(s.startTime).toLocaleDateString('ms-MY', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  });
+                  const sStart = new Date(s.startTime).toLocaleTimeString('ms-MY', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+                  const sEnd = s.endTime
+                    ? new Date(s.endTime).toLocaleTimeString('ms-MY', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : 'Masih Aktif';
+
+                  return (
+                    <div
+                      key={s.id}
+                      className="p-3 rounded-2xl neu-inset-sm space-y-2 border border-stone-800/60"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="font-black text-white text-xs">
+                            {s.cashierName}
+                          </span>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                              s.status === 'open'
+                                ? 'bg-emerald-500/20 text-emerald-400'
+                                : 'bg-stone-800 text-stone-400'
+                            }`}
+                          >
+                            {s.status === 'open' ? 'Aktif' : 'Tutup'}
+                          </span>
+                        </div>
+                        <span className="text-stone-400 text-[11px] font-mono">
+                          {sDate} • {sStart} - {sEnd}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1 text-[11px] pt-1 border-t border-stone-800/80">
+                        <div>
+                          <span className="text-stone-500 block text-[10px]">Float:</span>
+                          <span className="font-mono font-bold text-stone-300">
+                            RM {(s.startingFloat || 0).toFixed(2)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-stone-500 block text-[10px]">Tunai:</span>
+                          <span className="font-mono font-bold text-emerald-400">
+                            RM {(s.cashSales || 0).toFixed(2)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-stone-500 block text-[10px]">Jualan Kasar:</span>
+                          <span className="font-mono font-bold text-orange-400">
+                            RM {(s.totalSales || 0).toFixed(2)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-stone-500 block text-[10px]">Varians:</span>
+                          <span
+                            className={`font-mono font-bold ${
+                              (s.cashDifference || 0) === 0
+                                ? 'text-emerald-400'
+                                : (s.cashDifference || 0) < 0
+                                ? 'text-rose-400'
+                                : 'text-amber-400'
+                            }`}
+                          >
+                            {(s.cashDifference || 0) >= 0 ? '+' : ''}
+                            {(s.cashDifference || 0).toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {s.notes && (
+                        <p className="text-[10px] text-stone-400 italic pt-0.5">
+                          Nota: {s.notes}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
       )}
