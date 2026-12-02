@@ -190,17 +190,29 @@ function getElapsedSeconds(createdAt: string): number {
   if (!createdAt) return 0;
   try {
     let orderTime: number;
-    // Format HH:MM:SS or HH:MM
-    if (/^\d{1,2}:\d{2}(:\d{2})?/.test(createdAt.trim())) {
-      const parts = createdAt.trim().split(':');
+    // Format HH:MM:SS or HH:MM (with optional AM/PM/PG/PTG/MLM)
+    const trimmed = createdAt.trim();
+    if (/^\d{1,2}:\d{2}(:\d{2})?/.test(trimmed)) {
+      const parts = trimmed.split(':');
+      let hours = parseInt(parts[0], 10);
+      const mins = parseInt(parts[1], 10);
+      const secs = parseInt(parts[2] || '0', 10);
+
+      const upper = trimmed.toUpperCase();
+      if ((upper.includes('PTG') || upper.includes('MLM') || upper.includes('PM')) && hours < 12) {
+        hours += 12;
+      } else if ((upper.includes('PG') || upper.includes('AM')) && hours === 12) {
+        hours = 0;
+      }
+
       const now = new Date();
       const orderDate = new Date(
         now.getFullYear(),
         now.getMonth(),
         now.getDate(),
-        parseInt(parts[0], 10),
-        parseInt(parts[1], 10),
-        parseInt(parts[2] || '0', 10)
+        hours,
+        mins,
+        secs
       );
       if (orderDate.getTime() > now.getTime() + 60000) {
         orderDate.setDate(orderDate.getDate() - 1);

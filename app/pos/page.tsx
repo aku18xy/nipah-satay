@@ -636,7 +636,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
 
     try {
       const now = new Date();
-      const timeStr = now.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+      const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
       
       const newOrder: Order = {
         id: `ord-${Date.now()}`,
@@ -764,7 +764,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
   const handlePayNowDirectly = () => {
     if (cart.length === 0) return;
     const now = new Date();
-    const timeStr = now.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+    const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
     const tempOrder: Order = {
       id: `ord-${Date.now()}`,
