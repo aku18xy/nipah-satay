@@ -57,9 +57,10 @@ export default function CustomerMenuPage() {
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
 
-  const filteredItems = selectedCat === 'all' 
-    ? menu 
-    : menu.filter((i) => i.category === selectedCat);
+  const filteredItems = (selectedCat === 'all' 
+    ? [...menu]
+    : menu.filter((i) => i.category === selectedCat)
+  ).sort((a, b) => a.name.localeCompare(b.name, 'ms', { sensitivity: 'base' }));
 
   const addToCart = (item: MenuItem, qty: number = 1) => {
     setCart((prev) => {

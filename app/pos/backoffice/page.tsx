@@ -569,12 +569,14 @@ export default function PosBackofficePage() {
     }
   };
 
-  // Filter Menu Items
-  const filteredMenuItems = menuItems.filter((item) => {
-    const matchesCat = selectedCategoryFilter === 'all' || item.category === selectedCategoryFilter;
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCat && matchesSearch;
-  });
+  // Filter Menu Items (susun ikut abjad A-Z)
+  const filteredMenuItems = menuItems
+    .filter((item) => {
+      const matchesCat = selectedCategoryFilter === 'all' || item.category === selectedCategoryFilter;
+      const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCat && matchesSearch;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'ms', { sensitivity: 'base' }));
 
   return (
     <div className="space-y-4 pb-8 text-stone-100 max-w-7xl mx-auto">

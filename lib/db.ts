@@ -620,15 +620,7 @@ export async function getDbMenuItems(): Promise<MenuItem[]> {
         station, available, cost_estimate::float as "costEstimate",
         variations
       FROM menu_items
-      ORDER BY 
-        CASE 
-          WHEN category = 'sate' THEN 1
-          WHEN category = 'istimewa' THEN 2
-          WHEN category = 'santai' THEN 3
-          WHEN category = 'karipap' THEN 4
-          WHEN category = 'minuman' THEN 5
-          ELSE 6
-        END, name ASC;
+      ORDER BY LOWER(name) ASC;
     `;
     if (rows.length === 0) return memoryMenuItems;
     return rows as unknown as MenuItem[];

@@ -486,10 +486,12 @@ Nota: ${shiftEndNotes || 'Tiada'}
 
   const currentActiveOrder = orderType === 'dine_in' ? activeTableOrder : selectedTakeawayOrder;
 
-  // Tapis katalog menu mengikut pilihan rotari Radial Thumb Arc & ketersediaan stok
-  const filteredMenu = menu.filter((item) => {
-    return item.available !== false && (selectedCategory === 'all' || item.category === selectedCategory);
-  });
+  // Tapis katalog menu mengikut pilihan rotari Radial Thumb Arc & ketersediaan stok (susun ikut abjad A-Z)
+  const filteredMenu = menu
+    .filter((item) => {
+      return item.available !== false && (selectedCategory === 'all' || item.category === selectedCategory);
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'ms', { sensitivity: 'base' }));
 
   const activeExpandedItem = menu.find((m) => m.id === expandedItemId);
 
