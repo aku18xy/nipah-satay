@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       station: body.station || (body.category === 'sate' ? 'grill' : body.category === 'minuman' ? 'prep_bar' : 'wok'),
       available: body.available !== false,
       costEstimate: body.costEstimate ? Number(body.costEstimate) : 0,
+      variations: Array.isArray(body.variations) ? body.variations : [],
     };
 
     const saved = await createDbMenuItem(newItem);

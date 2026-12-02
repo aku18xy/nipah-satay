@@ -160,9 +160,11 @@ export async function initDatabase() {
         station VARCHAR(32) NOT NULL DEFAULT 'wok',
         available BOOLEAN NOT NULL DEFAULT true,
         cost_estimate NUMERIC(10, 2) DEFAULT 0,
+        variations JSONB,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
     `;
+    await sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS variations JSONB;`.catch(() => {});
 
     // 7. Create kitchen_stations table
     await sql`
@@ -615,7 +617,8 @@ export async function getDbMenuItems(): Promise<MenuItem[]> {
       SELECT 
         id, name, category, price::float, unit,
         min_order as "minOrder", image, description,
-        station, available, cost_estimate::float as "costEstimate"
+        station, available, cost_estimate::float as "costEstimate",
+        variations
       FROM menu_items
       ORDER BY 
         CASE 
@@ -647,12 +650,13 @@ export async function createDbMenuItem(item: MenuItem): Promise<MenuItem> {
     await sql`
       INSERT INTO menu_items (
         id, name, category, price, unit, min_order, image, description,
-        station, available, cost_estimate
+        station, available, cost_estimate, variations
       ) VALUES (
         ${item.id}, ${item.name}, ${item.category}, ${item.price},
         ${item.unit || 'hidangan'}, ${item.minOrder || 1}, ${item.image || null},
         ${item.description || ''}, ${item.station || 'wok'},
-        ${item.available !== false}, ${item.costEstimate || 0}
+        ${item.available !== false}, ${item.costEstimate || 0},
+        ${item.variations && item.variations.length > 0 ? JSON.stringify(item.variations) : null}::jsonb
       );
     `;
     memoryMenuItems = [item, ...memoryMenuItems.filter(i => i.id !== item.id)];
@@ -687,7 +691,8 @@ export async function updateDbMenuItem(id: string, updates: Partial<MenuItem>): 
         description = COALESCE(${updates.description}, description),
         station = COALESCE(${updates.station}, station),
         available = COALESCE(${updates.available}, available),
-        cost_estimate = COALESCE(${updates.costEstimate}, cost_estimate)
+        cost_estimate = COALESCE(${updates.costEstimate}, cost_estimate),
+        variations = COALESCE(${updates.variations !== undefined ? JSON.stringify(updates.variations) : null}::jsonb, variations)
       WHERE id = ${id};
     `;
     memoryMenuItems = memoryMenuItems.map(i => i.id === id ? { ...i, ...updates } : i);

@@ -27,6 +27,12 @@ export interface KitchenStation {
   sortOrder?: number;
 }
 
+export interface MenuVariation {
+  id: string;
+  label: string;
+  price: number;
+}
+
 export interface MenuItem {
   id: string;
   name: string;
@@ -39,6 +45,7 @@ export interface MenuItem {
   station: 'grill' | 'wok' | 'prep_bar' | (string & {});
   available: boolean;
   costEstimate: number; // raw cost per unit
+  variations?: MenuVariation[];
 }
 
 export interface OrderItem {

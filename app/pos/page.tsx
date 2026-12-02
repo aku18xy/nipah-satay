@@ -504,28 +504,20 @@ Nota: ${shiftEndNotes || 'Tiada'}
       return;
     }
     setExpandedItemId(item.id);
-    // Kuantiti lalai minima 1 untuk semua item termasuk sate
-    const defaultQty = 1;
-    setMatrixQty(defaultQty);
+    setMatrixQty(1);
 
-    // Suhu/Variasi lalai mengikut kategori
-    if (item.category === 'minuman') {
-      setMatrixTemp(item.name.toLowerCase().includes('panas') ? 'Panas' : 'Ais');
-    } else if (item.category === 'sate') {
-      setMatrixTemp('Kuah Asing');
-    } else if (item.category === 'istimewa' || item.category === 'santai' || item.category === 'soto') {
-      setMatrixTemp('Panas Segar');
-    } else if (item.category === 'karipap') {
-      setMatrixTemp('Panas Garing');
-    } else {
-      setMatrixTemp('Panas');
-    }
-
+    // Lalai tiada variasi kecuali item mempunyai variasi daripada Urus Menu
+    const vars = Array.isArray(item.variations) ? item.variations : [];
+    setMatrixTemp(vars.length > 0 ? vars[0].label : '');
     setMatrixNotes('');
   };
 
   // Masukkan item dari Multi-Attribute Accordion Matrix ke dalam Troli
   const handleApplyMatrixToCart = (item: MenuItem) => {
+    const vars = Array.isArray(item.variations) ? item.variations : [];
+    const selectedVar = vars.find((v) => v.label === matrixTemp);
+    const unitPrice = selectedVar ? selectedVar.price : item.price;
+
     const parts: string[] = [];
     if (matrixTemp) {
       parts.push(`[${matrixTemp}]`);
@@ -537,7 +529,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
 
     setCart((prev) => {
       const existingIdx = prev.findIndex(
-        (i) => i.itemId === item.id && (i.notes || '') === combinedNotes
+        (i) => i.itemId === item.id && (i.notes || '') === combinedNotes && i.price === unitPrice
       );
 
       if (existingIdx >= 0) {
@@ -553,7 +545,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
           {
             itemId: item.id,
             name: item.name,
-            price: item.price,
+            price: unitPrice,
             quantity: matrixQty,
             station: item.station,
             notes: combinedNotes || undefined,
@@ -1462,9 +1454,10 @@ Nota: ${shiftEndNotes || 'Tiada'}
           {/* ======================================================== */}
           {activeExpandedItem && (() => {
             const isSatay = activeExpandedItem.category === 'sate' && !activeExpandedItem.name.toLowerCase().includes('ketupat');
-            const unitLabel = isSatay ? 'cucuk' : activeExpandedItem.name.toLowerCase().includes('ketupat') ? 'biji' : 'unit';
             const displayIcon = getItemDisplayIcon(activeExpandedItem);
-            const tempOptions = getItemTemperatureOptions(activeExpandedItem);
+            const itemVariations = Array.isArray(activeExpandedItem.variations) ? activeExpandedItem.variations : [];
+            const selectedVar = itemVariations.find((v) => v.label === matrixTemp) || null;
+            const unitPrice = selectedVar ? selectedVar.price : activeExpandedItem.price;
             const quickNotes = getItemQuickNotes(activeExpandedItem);
             const qtyPresets = isSatay ? [1, 5, 10, 20, 30, 50] : [1, 2, 3, 4, 5, 10];
             const itemsInCart = cart.filter((c) => c.itemId === activeExpandedItem.id);
@@ -1499,7 +1492,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
                         </div>
                         <div className="flex items-center gap-2 text-xs">
                           <span className="font-mono font-black text-xs text-orange-400">
-                            RM {activeExpandedItem.price.toFixed(2)} seunit
+                            RM {unitPrice.toFixed(2)} seunit
                           </span>
                           <span className="text-[10px] font-bold px-2 py-0.2 rounded neu-inset-sm text-stone-400 uppercase">
                             {getStationLabel(activeExpandedItem.station)}
@@ -1565,34 +1558,38 @@ Nota: ${shiftEndNotes || 'Tiada'}
                       </div>
                     </div>
 
-                    {/* SEKSYEN 2: SUHU / VARIASI HIDANGAN (Pill Tanpa Terpotong) */}
-                    <div className="space-y-1.5">
-                      <div className="text-xs font-bold text-stone-400 flex items-center gap-1.5 uppercase tracking-wider">
-                        <Thermometer className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>Pilihan Variasi / Suhu</span>
-                      </div>
+                    {/* SEKSYEN 2: PILIHAN VARIASI & HARGA (Hanya dipaparkan jika ada variasi di Urus Menu) */}
+                    {itemVariations.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-xs font-bold text-stone-400 flex items-center gap-1.5 uppercase tracking-wider">
+                          <Layers className="w-3.5 h-3.5 text-orange-400" />
+                          <span>Pilihan Variasi</span>
+                        </div>
 
-                      <div className="flex flex-wrap gap-1.5">
-                        {tempOptions.map((opt) => {
-                          const isSelected = matrixTemp === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setMatrixTemp(opt.id)}
-                              className={`py-2 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
-                                isSelected
-                                  ? 'neu-btn-primary shadow-neu-orange text-white font-black ring-1 ring-orange-400'
-                                  : 'neu-btn text-stone-300 hover:text-white'
-                              }`}
-                            >
-                              <span>{opt.icon}</span>
-                              <span className="whitespace-nowrap">{opt.label}</span>
-                            </button>
-                          );
-                        })}
+                        <div className="flex flex-wrap gap-1.5">
+                          {itemVariations.map((v) => {
+                            const isSelected = matrixTemp === v.label;
+                            return (
+                              <button
+                                key={v.id || v.label}
+                                type="button"
+                                onClick={() => setMatrixTemp(v.label)}
+                                className={`py-2 px-3.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all active:scale-95 ${
+                                  isSelected
+                                    ? 'neu-btn-primary shadow-neu-orange text-white font-black ring-1 ring-orange-400'
+                                    : 'neu-btn text-stone-300 hover:text-white'
+                                }`}
+                              >
+                                <span className="whitespace-nowrap">{v.label}</span>
+                                <span className={`font-mono text-[11px] ${isSelected ? 'text-amber-100' : 'text-orange-400'}`}>
+                                  RM {Number(v.price).toFixed(2)}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* SEKSYEN 3: NOTA KHAS (Cip Pantas + Input Teks Bersih) */}
                     <div className="space-y-1.5">
@@ -1702,7 +1699,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
                       className="w-full py-3.5 px-4 rounded-2xl neu-btn-primary font-black text-sm text-white shadow-neu-orange active:scale-95 flex items-center justify-center gap-2 tracking-wide"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>Masukkan ke Troli • RM {(activeExpandedItem.price * matrixQty).toFixed(2)}</span>
+                      <span>Masukkan ke Troli • RM {(unitPrice * matrixQty).toFixed(2)}</span>
                     </button>
                   </div>
                 </div>

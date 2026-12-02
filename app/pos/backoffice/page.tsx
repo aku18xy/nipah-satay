@@ -29,7 +29,7 @@ import {
   Coffee,
   HelpCircle
 } from 'lucide-react';
-import { MenuItem, MenuCategory, KitchenStation, Category } from '@/lib/types';
+import { MenuItem, MenuCategory, KitchenStation, Category, MenuVariation } from '@/lib/types';
 import { INITIAL_MENU_ITEMS, INITIAL_CATEGORIES, INITIAL_STATIONS } from '@/lib/data';
 import { useAuthRole } from '@/components/AuthRoleContext';
 
@@ -85,6 +85,7 @@ export default function PosBackofficePage() {
     station: string;
     available: boolean;
     costEstimate: string;
+    variations: MenuVariation[];
   }>({
     name: '',
     category: 'sate',
@@ -96,6 +97,7 @@ export default function PosBackofficePage() {
     station: 'grill',
     available: true,
     costEstimate: '0.00',
+    variations: [],
   });
 
   // Modal Kategori (Tambah / Edit)
@@ -187,6 +189,7 @@ export default function PosBackofficePage() {
       station: 'grill',
       available: true,
       costEstimate: '0.00',
+      variations: [],
     });
     setMenuModalOpen(true);
   };
@@ -204,6 +207,7 @@ export default function PosBackofficePage() {
       station: item.station || 'wok',
       available: item.available !== false,
       costEstimate: String(item.costEstimate || 0),
+      variations: Array.isArray(item.variations) ? item.variations : [],
     });
     setMenuModalOpen(true);
   };
@@ -220,6 +224,14 @@ export default function PosBackofficePage() {
       showToast('⚠️ Harga tidak sah!');
       return;
     }
+
+    const cleanVariations = menuForm.variations
+      .filter((v) => v.label.trim() !== '')
+      .map((v) => ({
+        id: v.id || `var-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        label: v.label.trim(),
+        price: Number(v.price) >= 0 ? Number(v.price) : priceNum,
+      }));
 
     try {
       if (editingMenuItem) {
@@ -238,6 +250,7 @@ export default function PosBackofficePage() {
             station: menuForm.station,
             available: menuForm.available,
             costEstimate: parseFloat(menuForm.costEstimate) || 0,
+            variations: cleanVariations,
           }),
         });
 
@@ -257,6 +270,7 @@ export default function PosBackofficePage() {
                     station: menuForm.station,
                     available: menuForm.available,
                     costEstimate: parseFloat(menuForm.costEstimate) || 0,
+                    variations: cleanVariations,
                   }
                 : i
             )
@@ -279,6 +293,7 @@ export default function PosBackofficePage() {
             station: menuForm.station,
             available: menuForm.available,
             costEstimate: parseFloat(menuForm.costEstimate) || 0,
+            variations: cleanVariations,
           }),
         });
 
@@ -1250,6 +1265,85 @@ export default function PosBackofficePage() {
                   placeholder="Cth: Daging ayam segar perapan serai kunyit hidup tradisi Nipah Satay."
                   className="neu-input w-full px-3 py-2.5 rounded-xl text-white placeholder-stone-600 focus:outline-none resize-none"
                 />
+              </div>
+
+              {/* 5b. Pilihan Variasi & Harga Berbeza (Lalai: Tiada) */}
+              <div className="space-y-2 p-3 neu-inset-sm rounded-xl">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-white text-xs">Pilihan Variasi &amp; Harga (Pilihan)</div>
+                    <div className="text-[10px] text-stone-400">
+                      Lalai tiada variasi. Tambah jika menu ada harga berbeza (cth: Panas / Ais / Besar)
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const basePrice = parseFloat(menuForm.price) || 0;
+                      setMenuForm({
+                        ...menuForm,
+                        variations: [
+                          ...menuForm.variations,
+                          {
+                            id: `var-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                            label: '',
+                            price: basePrice,
+                          },
+                        ],
+                      });
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl neu-btn-primary text-white font-black text-[11px] flex items-center gap-1 shrink-0 active:scale-95 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Tambah Variasi</span>
+                  </button>
+                </div>
+
+                {menuForm.variations.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    {menuForm.variations.map((v, idx) => (
+                      <div key={v.id || idx} className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={v.label}
+                          onChange={(e) => {
+                            const updated = [...menuForm.variations];
+                            updated[idx] = { ...updated[idx], label: e.target.value };
+                            setMenuForm({ ...menuForm, variations: updated });
+                          }}
+                          placeholder="Cth: Ais / Panas / Biasa"
+                          className="neu-input flex-1 px-2.5 py-2 rounded-xl text-white placeholder-stone-500 text-xs focus:outline-none"
+                        />
+                        <div className="flex items-center gap-1 neu-input px-2.5 py-2 rounded-xl w-28 shrink-0">
+                          <span className="text-[11px] font-mono text-orange-400 font-bold">RM</span>
+                          <input
+                            type="number"
+                            step="0.10"
+                            min="0"
+                            value={v.price}
+                            onChange={(e) => {
+                              const updated = [...menuForm.variations];
+                              updated[idx] = { ...updated[idx], price: parseFloat(e.target.value) || 0 };
+                              setMenuForm({ ...menuForm, variations: updated });
+                            }}
+                            className="w-full bg-transparent text-white font-mono text-xs focus:outline-none"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = menuForm.variations.filter((_, i) => i !== idx);
+                            setMenuForm({ ...menuForm, variations: updated });
+                          }}
+                          className="p-2 rounded-xl neu-btn text-rose-400 hover:text-rose-300 shrink-0 active:scale-95"
+                          title="Padam Variasi"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* 6. Status Ketersediaan */}

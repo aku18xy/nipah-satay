@@ -22,6 +22,7 @@ export async function PUT(
     if (body.station !== undefined) updates.station = body.station;
     if (body.available !== undefined) updates.available = Boolean(body.available);
     if (body.costEstimate !== undefined) updates.costEstimate = Number(body.costEstimate);
+    if (Array.isArray(body.variations)) updates.variations = body.variations;
 
     const updated = await updateDbMenuItem(id, updates);
 
