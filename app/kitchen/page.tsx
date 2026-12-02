@@ -497,7 +497,7 @@ export default function KitchenKdsPage() {
     const cleanNum = targetOrder.orderNumber.startsWith('#')
       ? targetOrder.orderNumber
       : `#${targetOrder.orderNumber}`;
-    showToast(`Tiket ${cleanNum} telah di-BUMP (Order Up)!`);
+    showToast(`Pesanan ${cleanNum} telah siap!`);
 
     // Sync to API & DB
     try {
@@ -1187,7 +1187,7 @@ export default function KitchenKdsPage() {
                       }`}
                     >
                       <Bell className="w-4 h-4 fill-current" />
-                      <span>BUMP ORDER (ORDER UP)</span>
+                      <span>PESANAN SIAP</span>
                       <Bell className="w-4 h-4 fill-current" />
                     </button>
                   ) : (
@@ -1197,7 +1197,7 @@ export default function KitchenKdsPage() {
                       className="w-full py-3 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 active:scale-95 transition-all"
                     >
                       <Undo2 className="w-4 h-4" />
-                      <span>Kembalikan Tiket (Undo Bump)</span>
+                      <span>Kembalikan ke Dapur</span>
                     </button>
                   )}
                 </div>
