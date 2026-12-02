@@ -260,12 +260,9 @@ export default function PosPage() {
 
     const shiftStartMs = new Date(shift.startTime).getTime();
     const paidOrders = orders.filter((o) => {
-      if (!o.isPaid || o.status === 'cancelled') return false;
-      if (o.completedAt) {
-        const compMs = new Date(o.completedAt).getTime();
-        if (!isNaN(compMs) && compMs < shiftStartMs) return false;
-      }
-      return true;
+      if (!o.isPaid || o.status === 'cancelled' || !o.completedAt) return false;
+      const compMs = new Date(o.completedAt).getTime();
+      return !isNaN(compMs) && compMs >= shiftStartMs;
     });
 
     const cashSales = paidOrders
@@ -489,9 +486,9 @@ Nota: ${shiftEndNotes || 'Tiada'}
 
   const currentActiveOrder = orderType === 'dine_in' ? activeTableOrder : selectedTakeawayOrder;
 
-  // Tapis katalog menu mengikut pilihan rotari Radial Thumb Arc
+  // Tapis katalog menu mengikut pilihan rotari Radial Thumb Arc & ketersediaan stok
   const filteredMenu = menu.filter((item) => {
-    return selectedCategory === 'all' || item.category === selectedCategory;
+    return item.available !== false && (selectedCategory === 'all' || item.category === selectedCategory);
   });
 
   const activeExpandedItem = menu.find((m) => m.id === expandedItemId);
@@ -805,6 +802,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
 
     try {
       const isNewUnsavedOrder = !liveOrders.some((o) => o.id === settlingOrder.id);
+      const paidAt = new Date().toISOString();
       
       if (isNewUnsavedOrder) {
         const finalOrder: Order = {
@@ -812,6 +810,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
           isPaid: true,
           status: 'cooking',
           paymentMethod,
+          completedAt: paidAt,
         };
         await fetch('/api/orders', {
           method: 'POST',
@@ -849,6 +848,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
                   isPaid: true,
                   status: settlingOrder.type === 'dine_in' ? 'completed' : o.status,
                   paymentMethod,
+                  completedAt: paidAt,
                 }
               : o
           )
