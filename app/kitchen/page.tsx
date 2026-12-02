@@ -612,68 +612,183 @@ export default function KitchenKdsPage() {
   return (
     <div className="space-y-3 pb-16 text-stone-100 max-w-[1600px] mx-auto relative">
       {/* ======================================================== */}
-      {/* 1. BAR KAWALAN DAPUR RINGKAS (KISS - 1 KETIK)            */}
+      {/* 1. DYNAMIC ISLAND MORPH (Persis POS Nipah Satay)         */}
       {/* ======================================================== */}
-      <div className="sticky top-16 z-30 w-full select-none">
+      <div className="sticky top-16 z-30 max-w-xl mx-auto w-full px-2 select-none flex justify-center transition-all duration-300">
         {toastMessage ? (
-          <div className="flex justify-center">
-            <div
-              onClick={() => setToastMessage(null)}
-              className="cursor-pointer rounded-full px-5 py-2 bg-gradient-to-r from-orange-500 via-orange-600 to-amber-600 border border-orange-400 shadow-lg text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 animate-fadeIn active:scale-95"
-              title="Ketik untuk tutup notifikasi"
+          /* ---------------------------------------------------- */
+          /* DYNAMIC ISLAND TOAST MORPH (Notifikasi Persis POS)   */
+          /* ---------------------------------------------------- */
+          <div
+            onClick={() => {
+              setToastMessage(null);
+            }}
+            className="cursor-pointer rounded-full px-5 py-2 sm:py-2.5 bg-gradient-to-r from-orange-500 via-orange-600 to-amber-600 border border-orange-400 shadow-[0_4px_22px_rgba(234,88,12,0.6)] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all duration-300 transform scale-100 animate-fadeIn hover:brightness-110 active:scale-95 max-w-md mx-auto"
+            title="Ketik untuk tutup notifikasi"
+          >
+            <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
+            <span className="truncate">{toastMessage}</span>
+          </div>
+        ) : !islandExpanded ? (
+          /* ---------------------------------------------------- */
+          /* COLLAPSED DYNAMIC ISLAND CAPSULE (Persis POS)        */
+          /* ---------------------------------------------------- */
+          <div
+            className="dynamic-island-top w-full rounded-full px-3.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2 shadow-2xl transition-all duration-300"
+          >
+            {/* Kiri: Stesen Aktif Pill */}
+            <button
+              type="button"
+              onClick={() => setIslandExpanded(true)}
+              className="px-3 py-1.5 rounded-full neu-btn text-orange-400 text-xs font-black flex items-center gap-1.5 active:scale-95 shrink-0 cursor-pointer hover:text-white transition-all"
+              title="Tukar stesen dapur"
             >
-              <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
-              <span className="truncate">{toastMessage}</span>
+              <span className="text-sm">{activeStationObj.icon}</span>
+              <span className="truncate max-w-[90px] sm:max-w-none">{activeStationObj.name}</span>
+              <span className="bg-black/40 text-stone-300 text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold">
+                {stationCounts[activeStation] || 0}
+              </span>
+            </button>
+
+            {/* Tengah: Status Tiket Aktif / Selesai */}
+            <div
+              onClick={() => setIslandExpanded(true)}
+              className="px-3.5 py-1.5 rounded-full neu-inset-sm text-xs sm:text-sm font-black text-white flex items-center gap-2 min-w-0 cursor-pointer"
+              title="Tekan untuk buka kawalan penuh"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.9)] animate-pulse shrink-0" />
+              <span className="font-mono text-emerald-400">{activeOrders.length}</span>
+              <span className="text-stone-300 font-bold truncate">
+                {viewMode === 'active' ? 'Aktif' : 'Selesai'}
+              </span>
+              {urgentOrdersCount > 0 && viewMode === 'active' && (
+                <>
+                  <span className="w-1 h-3 rounded-full bg-stone-700/60 shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.9)] animate-ping shrink-0" />
+                  <span className="font-mono text-rose-400">{urgentOrdersCount}</span>
+                  <span className="text-rose-300 font-bold hidden sm:inline">Lewat</span>
+                </>
+              )}
+            </div>
+
+            {/* Kanan: Butang Bunyi & Tapis */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  if (next) {
+                    playAudioTone('new_order');
+                  }
+                  try {
+                    localStorage.setItem('nipah_kds_sound', String(next));
+                  } catch {}
+                }}
+                className={`p-1.5 rounded-full neu-btn text-xs font-bold transition-all active:scale-95 ${
+                  soundEnabled
+                    ? 'text-orange-400'
+                    : 'text-stone-500'
+                }`}
+                title={soundEnabled ? 'Bunyi Loceng KDS Aktif' : 'Bunyi Dimatikan'}
+              >
+                {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIslandExpanded(true)}
+                className="px-2.5 py-1.5 rounded-full neu-btn text-stone-200 text-xs font-bold flex items-center gap-1.5 active:scale-95 shrink-0 cursor-pointer hover:text-white transition-all"
+                title="Buka pilihan stesen & kawalan dapur"
+              >
+                <span>Tapis</span>
+                <ChevronDown className="w-3.5 h-3.5 text-stone-400" />
+              </button>
             </div>
           </div>
         ) : (
-          <div className="rounded-2xl p-2 sm:p-2.5 bg-[#161311]/95 backdrop-blur-md border border-stone-800/80 shadow-xl flex flex-wrap items-center justify-between gap-2">
-            {/* Kiri: Pilihan Stesen 1-Ketik */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              <button
-                type="button"
-                onClick={() => setActiveStation('all')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 shrink-0 transition-all active:scale-95 cursor-pointer ${
-                  activeStation === 'all'
-                    ? 'bg-orange-600 text-white shadow-sm'
-                    : 'bg-stone-900 text-stone-300 hover:text-white border border-stone-800'
-                }`}
-              >
-                <span>🍽️</span>
-                <span>Semua</span>
-                <span className="text-[10px] font-mono opacity-80">({stationCounts.all || 0})</span>
-              </button>
+          /* ---------------------------------------------------- */
+          /* EXPANDED MORPHED DYNAMIC ISLAND                      */
+          /* ---------------------------------------------------- */
+          <div className="dynamic-island-top w-full rounded-3xl p-4 sm:p-5 flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311] animate-fadeIn transition-all">
+            {/* Expanded Header Row */}
+            <div className="flex items-center justify-between gap-2 border-b border-stone-800/80 pb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 rounded-2xl bg-orange-600/20 text-orange-400 border border-orange-500/30 shrink-0">
+                  <Utensils className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-black text-sm sm:text-base text-white tracking-wide truncate">
+                      Pusat Kawalan Dapur (KDS Live)
+                    </h2>
+                    <span className="flex h-2 w-2 relative shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-stone-400 truncate">
+                    Pemisahan stesen, tap-to-strike &amp; pemasa masa-nyata
+                  </p>
+                </div>
+              </div>
 
-              {stations.map((st) => {
-                const count = stationCounts[st.id] || 0;
-                const isActive = activeStation === st.id;
-                return (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setActiveStation(st.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 shrink-0 transition-all active:scale-95 cursor-pointer ${
-                      isActive
-                        ? 'bg-orange-600 text-white shadow-sm'
-                        : 'bg-stone-900 text-stone-300 hover:text-white border border-stone-800'
-                    }`}
-                  >
-                    <span>{st.icon}</span>
-                    <span>{st.name}</span>
-                    <span className="text-[10px] font-mono opacity-80">({count})</span>
-                  </button>
-                );
-              })}
+              {/* Utility Tools & Close Handle */}
+              <div className="flex items-center gap-2 shrink-0">
+                {/* Live DB Indicator */}
+                <div className="text-[10px] font-bold px-2 py-1 rounded-xl neu-inset-sm text-emerald-400 hidden xs:flex items-center gap-1 font-mono">
+                  <Database className="w-3 h-3 text-emerald-400" />
+                  <span>{isDbLive ? 'Live' : 'Sync'}</span>
+                  {lastSynced && <span className="opacity-60">• {lastSynced}</span>}
+                </div>
+
+                {/* Sound Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !soundEnabled;
+                    setSoundEnabled(next);
+                    if (next) {
+                      playAudioTone('new_order');
+                    }
+                    try {
+                      localStorage.setItem('nipah_kds_sound', String(next));
+                    } catch {}
+                  }}
+                  className={`p-1.5 rounded-xl neu-btn text-xs font-bold transition-all active:scale-95 ${
+                    soundEnabled
+                      ? 'text-orange-400'
+                      : 'text-stone-500'
+                  }`}
+                  title={soundEnabled ? 'Bunyi Loceng KDS Aktif' : 'Bunyi Dimatikan'}
+                >
+                  {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                </button>
+
+                {/* Collapse Morph Button */}
+                <button
+                  type="button"
+                  onClick={() => setIslandExpanded(false)}
+                  className="px-3 py-1.5 rounded-xl neu-btn text-xs font-black text-orange-400 flex items-center gap-1 active:scale-95 transition-all"
+                  title="Tutup panel pilihan stesen"
+                >
+                  <span>Tutup</span>
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
-            {/* Kanan: Aktif / Selesai + Bunyi */}
-            <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-              <div className="flex items-center bg-stone-900 p-0.5 rounded-xl border border-stone-800 text-xs font-bold">
+            {/* Mode Switcher: Aktif vs Selesai */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center neu-inset-sm p-1 rounded-2xl text-xs font-bold w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setViewMode('active')}
-                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                    viewMode === 'active' ? 'bg-orange-600 text-white' : 'text-stone-400 hover:text-white'
+                  className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl font-black transition-all ${
+                    viewMode === 'active'
+                      ? 'neu-btn-primary text-white shadow-md'
+                      : 'text-stone-400 hover:text-stone-200'
                   }`}
                 >
                   Aktif ({orders.filter((o) => o.status !== 'completed' && o.status !== 'cancelled').length})
@@ -681,31 +796,85 @@ export default function KitchenKdsPage() {
                 <button
                   type="button"
                   onClick={() => setViewMode('completed')}
-                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                    viewMode === 'completed' ? 'bg-emerald-600 text-white' : 'text-stone-400 hover:text-white'
+                  className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-xl font-black transition-all flex items-center justify-center gap-1 ${
+                    viewMode === 'completed'
+                      ? 'bg-emerald-600 text-white shadow-md'
+                      : 'text-stone-400 hover:text-stone-200'
                   }`}
                 >
-                  Selesai ({orders.filter((o) => o.status === 'completed').length})
+                  <History className="w-3 h-3" />
+                  <span>Selesai ({orders.filter((o) => o.status === 'completed').length})</span>
                 </button>
               </div>
+            </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !soundEnabled;
-                  setSoundEnabled(next);
-                  if (next) playAudioTone('new_order');
-                  try {
-                    localStorage.setItem('nipah_kds_sound', String(next));
-                  } catch {}
-                }}
-                className={`p-2 rounded-xl border border-stone-800 bg-stone-900 transition-all active:scale-95 cursor-pointer ${
-                  soundEnabled ? 'text-orange-400' : 'text-stone-500'
-                }`}
-                title={soundEnabled ? 'Bunyi Loceng Aktif' : 'Bunyi Dimatikan'}
-              >
-                {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              </button>
+            {/* Station Filter Pills */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold text-stone-400 uppercase tracking-wider">
+                  Pilih Stesen Dapur:
+                </span>
+                <span className="text-[10px] text-stone-500 font-mono">
+                  {stations.length + 1} Stesen Beroperasi
+                </span>
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {/* Semua Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveStation('all');
+                    setIslandExpanded(false);
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-black transition-all shrink-0 active:scale-95 cursor-pointer ${
+                    activeStation === 'all'
+                      ? 'neu-btn-primary text-white shadow-neu-orange scale-102'
+                      : 'neu-btn text-stone-300 hover:text-white'
+                  }`}
+                >
+                  <span>🍽️</span>
+                  <span>Semua</span>
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/40 text-stone-200">
+                    {stationCounts.all || 0}
+                  </span>
+                </button>
+
+                {/* Dynamic Stations */}
+                {stations.map((st) => {
+                  const count = stationCounts[st.id] || 0;
+                  const isActive = activeStation === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveStation(st.id);
+                        setIslandExpanded(false);
+                      }}
+                      className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-black transition-all shrink-0 active:scale-95 cursor-pointer ${
+                        isActive
+                          ? 'neu-btn-primary text-white shadow-neu-orange scale-102'
+                          : 'neu-btn text-stone-300 hover:text-white'
+                      }`}
+                    >
+                      <span className="text-sm">{st.icon}</span>
+                      <span>{st.name}</span>
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/40 text-stone-200">
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bottom Grabber / Collapse Bar */}
+            <div
+              onClick={() => setIslandExpanded(false)}
+              className="pt-1 flex justify-center cursor-pointer group"
+              title="Tekan untuk tutup panel"
+            >
+              <div className="w-12 h-1 bg-stone-700 group-hover:bg-orange-500 rounded-full transition-colors" />
             </div>
           </div>
         )}
