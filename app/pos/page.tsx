@@ -516,7 +516,8 @@ Nota: ${shiftEndNotes || 'Tiada'}
   const handleApplyMatrixToCart = (item: MenuItem) => {
     const vars = Array.isArray(item.variations) ? item.variations : [];
     const selectedVar = vars.find((v) => v.label === matrixTemp);
-    const unitPrice = selectedVar ? selectedVar.price : item.price;
+    const extraPrice = selectedVar ? Number(selectedVar.price || 0) : 0;
+    const unitPrice = Number(item.price) + extraPrice;
 
     const parts: string[] = [];
     if (matrixTemp) {
@@ -1457,7 +1458,8 @@ Nota: ${shiftEndNotes || 'Tiada'}
             const displayIcon = getItemDisplayIcon(activeExpandedItem);
             const itemVariations = Array.isArray(activeExpandedItem.variations) ? activeExpandedItem.variations : [];
             const selectedVar = itemVariations.find((v) => v.label === matrixTemp) || null;
-            const unitPrice = selectedVar ? selectedVar.price : activeExpandedItem.price;
+            const extraPrice = selectedVar ? Number(selectedVar.price || 0) : 0;
+            const unitPrice = Number(activeExpandedItem.price) + extraPrice;
             const quickNotes = getItemQuickNotes(activeExpandedItem);
             const qtyPresets = isSatay ? [1, 5, 10, 20, 30, 50] : [1, 2, 3, 4, 5, 10];
             const itemsInCart = cart.filter((c) => c.itemId === activeExpandedItem.id);
@@ -1582,7 +1584,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
                               >
                                 <span className="whitespace-nowrap">{v.label}</span>
                                 <span className={`font-mono text-[11px] ${isSelected ? 'text-amber-100' : 'text-orange-400'}`}>
-                                  RM {Number(v.price).toFixed(2)}
+                                  +RM {Number(v.price || 0).toFixed(2)}
                                 </span>
                               </button>
                             );

@@ -30,7 +30,7 @@ export interface KitchenStation {
 export interface MenuVariation {
   id: string;
   label: string;
-  price: number;
+  price: number; // harga tambahan kepada harga asal item (cth: 0, 0.50)
 }
 
 export interface MenuItem {

@@ -230,7 +230,7 @@ export default function PosBackofficePage() {
       .map((v) => ({
         id: v.id || `var-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         label: v.label.trim(),
-        price: Number(v.price) >= 0 ? Number(v.price) : priceNum,
+        price: Number(v.price) >= 0 ? Number(v.price) : 0,
       }));
 
     try {
@@ -1267,19 +1267,18 @@ export default function PosBackofficePage() {
                 />
               </div>
 
-              {/* 5b. Pilihan Variasi & Harga Berbeza (Lalai: Tiada) */}
+              {/* 5b. Pilihan Variasi & Harga Tambahan (Lalai: Tiada) */}
               <div className="space-y-2 p-3 neu-inset-sm rounded-xl">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="font-bold text-white text-xs">Pilihan Variasi &amp; Harga (Pilihan)</div>
+                    <div className="font-bold text-white text-xs">Pilihan Variasi &amp; Harga Tambahan (Pilihan)</div>
                     <div className="text-[10px] text-stone-400">
-                      Lalai tiada variasi. Tambah jika menu ada harga berbeza (cth: Panas / Ais / Besar)
+                      Lalai tiada variasi. Harga tambahan kepada harga asal (cth: Panas +0.00, Ais +0.50)
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      const basePrice = parseFloat(menuForm.price) || 0;
                       setMenuForm({
                         ...menuForm,
                         variations: [
@@ -1287,7 +1286,7 @@ export default function PosBackofficePage() {
                           {
                             id: `var-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
                             label: '',
-                            price: basePrice,
+                            price: 0,
                           },
                         ],
                       });
@@ -1311,16 +1310,17 @@ export default function PosBackofficePage() {
                             updated[idx] = { ...updated[idx], label: e.target.value };
                             setMenuForm({ ...menuForm, variations: updated });
                           }}
-                          placeholder="Cth: Ais / Panas / Biasa"
+                          placeholder="Cth: Panas / Ais"
                           className="neu-input flex-1 px-2.5 py-2 rounded-xl text-white placeholder-stone-500 text-xs focus:outline-none"
                         />
                         <div className="flex items-center gap-1 neu-input px-2.5 py-2 rounded-xl w-28 shrink-0">
-                          <span className="text-[11px] font-mono text-orange-400 font-bold">RM</span>
+                          <span className="text-[11px] font-mono text-orange-400 font-bold">+RM</span>
                           <input
                             type="number"
                             step="0.10"
                             min="0"
                             value={v.price}
+                            placeholder="0.00"
                             onChange={(e) => {
                               const updated = [...menuForm.variations];
                               updated[idx] = { ...updated[idx], price: parseFloat(e.target.value) || 0 };
