@@ -34,7 +34,6 @@ import {
   Copy,
   Calendar
 } from 'lucide-react';
-import RadialThumbArc from '@/components/RadialThumbArc';
 import { INITIAL_MENU_ITEMS, INITIAL_ORDERS } from '@/lib/data';
 import { MenuItem, Category, OrderItem, Order, PosShift } from '@/lib/types';
 
@@ -164,7 +163,6 @@ export default function PosPage() {
   // Top Dynamic Island Notification State (Semua notifikasi menggunakan morph island atas)
   const [islandNotification, setIslandNotification] = useState<string | null>(null);
   const islandNotificationTimer = useRef<NodeJS.Timeout | null>(null);
-  const [thumbArcOpen, setThumbArcOpen] = useState(false);
 
   const showIslandNotification = useCallback((msg: string, duration = 2500) => {
     // Bersihkan emoji tanda tick berulang jika mesej sudah ada ikon sendiri
@@ -173,7 +171,6 @@ export default function PosPage() {
     if (islandNotificationTimer.current) clearTimeout(islandNotificationTimer.current);
     islandNotificationTimer.current = setTimeout(() => {
       setIslandNotification(null);
-      setThumbArcOpen(false); // Auto hide thumb arc sama masa dengan pill oren hilang
     }, duration);
   }, []);
 
@@ -911,7 +908,6 @@ Nota: ${shiftEndNotes || 'Tiada'}
               <div
                 onClick={() => {
                   setIslandNotification(null);
-                  setThumbArcOpen(false);
                 }}
                 className="cursor-pointer rounded-full px-5 py-2 sm:py-2.5 bg-gradient-to-r from-orange-500 via-orange-600 to-amber-600 border border-orange-400 shadow-[0_4px_22px_rgba(234,88,12,0.6)] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all duration-300 transform scale-100 animate-fadeIn hover:brightness-110 active:scale-95 max-w-md mx-auto"
                 title="Ketik untuk tutup notifikasi"
@@ -1346,7 +1342,6 @@ Nota: ${shiftEndNotes || 'Tiada'}
               <div
                 onClick={() => {
                   setIslandNotification(null);
-                  setThumbArcOpen(false);
                 }}
                 className="cursor-pointer rounded-full px-5 py-2 sm:py-2.5 bg-gradient-to-r from-orange-500 via-orange-600 to-amber-600 border border-orange-400 shadow-[0_4px_22px_rgba(234,88,12,0.6)] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all duration-300 transform scale-100 animate-fadeIn hover:brightness-110 active:scale-95 max-w-md mx-auto"
                 title="Ketik untuk tutup notifikasi"
@@ -1410,6 +1405,31 @@ Nota: ${shiftEndNotes || 'Tiada'}
                 </button>
               </div>
             )}
+          </div>
+
+          {/* Bar Kategori Ringkas (KISS - 1 Ketik Tapis Menu) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 px-1">
+            {categories.map((cat) => {
+              const active = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat.id);
+                    setExpandedItemId(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-95 cursor-pointer ${
+                    active
+                      ? 'bg-orange-600 text-white shadow-sm'
+                      : 'bg-[#1a1715] text-stone-400 hover:text-white border border-stone-800/80'
+                  }`}
+                >
+                  <span>{cat.icon}</span>
+                  <span>{cat.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Senarai Menu dengan Master–Detail Split Pane */}
@@ -1709,33 +1729,6 @@ Nota: ${shiftEndNotes || 'Tiada'}
               </div>
             );
           })()}
-
-          {/* ======================================================== */}
-          {/* RADIAL THUMB ARC ROTARY MOTION (Pemilihan Kategori Jemari) */}
-          {/* Dinyahlekap semasa Troli atau Modifier terbuka             */}
-          {/* ======================================================== */}
-          {!cartModalOpen && !activeExpandedItem && (
-            <RadialThumbArc
-              categories={categories.map((cat) => ({
-                id: cat.id,
-                label: cat.label,
-                icon: cat.icon,
-                count: cat.id === 'all' ? menu.length : menu.filter((m) => m.category === cat.id).length,
-              }))}
-              selectedCategory={selectedCategory}
-              isOpen={thumbArcOpen}
-              onOpenChange={setThumbArcOpen}
-              onSelectCategory={(id) => {
-                setSelectedCategory(id);
-                setExpandedItemId(null);
-                const catObj = categories.find((c) => c.id === id);
-                if (catObj) {
-                  // Island atas berubah jadi pill oren seketika kemudian kembali ke asal (tanpa toast terapung)
-                  showIslandNotification(`${catObj.icon} Kategori: ${catObj.label}`);
-                }
-              }}
-            />
-          )}
 
           {/* ======================================================== */}
           {/* BOTTOM DYNAMIC ISLAND MORPH (Kapsul Bawah Boleh Berubah) */}
