@@ -426,7 +426,7 @@ export default function KitchenKdsPage() {
 
   useEffect(() => {
     fetchOrdersAndStations();
-    const interval = setInterval(fetchOrdersAndStations, 4000);
+    const interval = setInterval(fetchOrdersAndStations, 2000);
     return () => clearInterval(interval);
   }, [fetchOrdersAndStations]);
 

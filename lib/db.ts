@@ -55,14 +55,26 @@ let memoryCategories: MenuCategory[] = [...INITIAL_CATEGORIES];
 let memoryStations: KitchenStation[] = [...INITIAL_STATIONS];
 let memoryShifts: PosShift[] = [...INITIAL_SHIFTS];
 
-// Initialize Database Schema if not exists
+let dbInitDone = false;
+let dbInitPromise: Promise<{ success: boolean; mode: string; message?: string; error?: string }> | null = null;
+
+// Initialize Database Schema if not exists (cached once per server instance)
 export async function initDatabase() {
+  if (dbInitDone) {
+    return { success: true, mode: 'neon', message: 'Neon Postgres ready (cached)' };
+  }
+
   const sql = getSql();
   if (!sql) {
     return { success: true, mode: 'memory', message: 'Running in in-memory fallback mode' };
   }
 
-  try {
+  if (dbInitPromise) {
+    return dbInitPromise;
+  }
+
+  dbInitPromise = (async () => {
+    try {
     // 1. Create orders table
     await sql`
       CREATE TABLE IF NOT EXISTS orders (
@@ -342,11 +354,16 @@ export async function initDatabase() {
       // ignore
     }
 
-    return { success: true, mode: 'neon', message: 'Neon Postgres tables and seed initialized' };
-  } catch (error: any) {
-    console.error('Error initializing Neon DB:', error);
-    return { success: false, mode: 'neon_error', error: error.message };
-  }
+      dbInitDone = true;
+      return { success: true, mode: 'neon', message: 'Neon Postgres tables and seed initialized' };
+    } catch (error: any) {
+      dbInitPromise = null;
+      console.error('Error initializing Neon DB:', error);
+      return { success: false, mode: 'neon_error', error: error.message };
+    }
+  })();
+
+  return dbInitPromise;
 }
 
 // ----------------- ORDERS SERVICE -----------------
