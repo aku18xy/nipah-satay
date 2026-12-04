@@ -516,6 +516,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
 
   // Masukkan item dari Multi-Attribute Accordion Matrix ke dalam Troli
   const handleApplyMatrixToCart = (item: MenuItem) => {
+    const finalQty = Math.max(1, matrixQty || 1);
     const vars = Array.isArray(item.variations) ? item.variations : [];
     const selectedVar = vars.find((v) => v.label === matrixTemp);
     const extraPrice = selectedVar ? Number(selectedVar.price || 0) : 0;
@@ -539,7 +540,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
         const updated = [...prev];
         updated[existingIdx] = {
           ...updated[existingIdx],
-          quantity: updated[existingIdx].quantity + matrixQty,
+          quantity: updated[existingIdx].quantity + finalQty,
         };
         return updated;
       } else {
@@ -549,7 +550,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
             itemId: item.id,
             name: item.name,
             price: unitPrice,
-            quantity: matrixQty,
+            quantity: finalQty,
             station: item.station,
             notes: combinedNotes || undefined,
           },
@@ -558,7 +559,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
     });
 
     const displayNotes = combinedNotes ? combinedNotes.replace(/\[|\]/g, '').trim() : '';
-    showToast(`✅ ${matrixQty}x ${item.name}${displayNotes ? ` (${displayNotes})` : ''} ditambah!`);
+    showToast(`✅ ${finalQty}x ${item.name}${displayNotes ? ` (${displayNotes})` : ''} ditambah!`);
     setExpandedItemId(null); // Tutup panel ubahsuai selepas berjaya ditambah
   };
 
@@ -1528,10 +1529,33 @@ Nota: ${shiftEndNotes || 'Tiada'}
                           <Minus className="w-5 h-5" />
                         </button>
                         
-                        <div className="text-center px-4">
-                          <div className="font-mono text-3xl font-black text-white leading-none">
-                            {matrixQty}
-                          </div>
+                        <div className="text-center px-2 flex-1 flex justify-center">
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            value={matrixQty === 0 ? '' : matrixQty}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === '') {
+                                setMatrixQty(0);
+                              } else {
+                                const parsed = parseInt(raw, 10);
+                                if (!isNaN(parsed) && parsed >= 0) {
+                                  setMatrixQty(parsed);
+                                }
+                              }
+                            }}
+                            onBlur={() => {
+                              if (!matrixQty || matrixQty < 1) {
+                                setMatrixQty(1);
+                              }
+                            }}
+                            aria-label="Kuantiti Manual"
+                            title="Ketik untuk isi kuantiti secara manual"
+                            className="w-24 text-center font-mono text-3xl font-black text-white bg-transparent leading-none focus:outline-none focus:text-orange-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
                         </div>
 
                         <button
@@ -1703,7 +1727,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
                       className="w-full py-3.5 px-4 rounded-2xl neu-btn-primary font-black text-sm text-white shadow-neu-orange active:scale-95 flex items-center justify-center gap-2 tracking-wide"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>Masukkan ke Troli • RM {(unitPrice * matrixQty).toFixed(2)}</span>
+                      <span>Masukkan ke Troli • RM {(unitPrice * Math.max(1, matrixQty || 1)).toFixed(2)}</span>
                     </button>
                   </div>
                 </div>
