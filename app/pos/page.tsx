@@ -32,9 +32,11 @@ import {
   Calculator,
   AlertTriangle,
   Copy,
-  Calendar
+  Calendar,
+  Edit3
 } from 'lucide-react';
 import RadialThumbArc from '@/components/RadialThumbArc';
+import { EXECUTIVE_PINS } from '@/components/AuthRoleContext';
 import { INITIAL_MENU_ITEMS, INITIAL_ORDERS } from '@/lib/data';
 import { MenuItem, Category, OrderItem, Order, PosShift } from '@/lib/types';
 
@@ -200,6 +202,19 @@ export default function PosPage() {
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'duitnow_qr' | 'card'>('cash');
   const [cashTendered, setCashTendered] = useState<number>(0);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+
+  // Ubahsuai / Void Pesanan Dihantar (Dengan PIN Pengurus)
+  const [isEditingDetailOrder, setIsEditingDetailOrder] = useState(false);
+  const [editingDetailItems, setEditingDetailItems] = useState<OrderItem[]>([]);
+  const [isSavingOrderEdit, setIsSavingOrderEdit] = useState(false);
+  const [completedOrdersModalOpen, setCompletedOrdersModalOpen] = useState(false);
+  const [managerPinModalOpen, setManagerPinModalOpen] = useState(false);
+  const [managerPinInput, setManagerPinInput] = useState('');
+  const [managerPinError, setManagerPinError] = useState('');
+  const [pendingPinAction, setPendingPinAction] = useState<{
+    type: 'edit_items' | 'void_order';
+    order: Order;
+  } | null>(null);
 
   // ========================================================
   // PENGURUSAN SYIF POS (START SHIFT / END SHIFT)
@@ -480,6 +495,8 @@ Nota: ${shiftEndNotes || 'Tiada'}
   // Kawalan Butang Back (Android/Browser): Tutup lapisan UI satu persatu
   const backGuardActiveRef = useRef(false);
   const uiLayerRef = useRef({
+    managerPinModalOpen: false,
+    completedOrdersModalOpen: false,
     shiftHistoryModalOpen: false,
     startShiftModalOpen: false,
     endShiftModalOpen: false,
@@ -492,6 +509,8 @@ Nota: ${shiftEndNotes || 'Tiada'}
   });
 
   uiLayerRef.current = {
+    managerPinModalOpen,
+    completedOrdersModalOpen,
     shiftHistoryModalOpen,
     startShiftModalOpen,
     endShiftModalOpen,
@@ -504,6 +523,8 @@ Nota: ${shiftEndNotes || 'Tiada'}
   };
 
   const hasOpenUiLayer =
+    managerPinModalOpen ||
+    completedOrdersModalOpen ||
     shiftHistoryModalOpen ||
     startShiftModalOpen ||
     endShiftModalOpen ||
@@ -525,14 +546,19 @@ Nota: ${shiftEndNotes || 'Tiada'}
     const handlePopState = () => {
       backGuardActiveRef.current = false;
       const s = uiLayerRef.current;
-      if (s.shiftHistoryModalOpen) setShiftHistoryModalOpen(false);
+      if (s.managerPinModalOpen) setManagerPinModalOpen(false);
+      else if (s.completedOrdersModalOpen) setCompletedOrdersModalOpen(false);
+      else if (s.shiftHistoryModalOpen) setShiftHistoryModalOpen(false);
       else if (s.startShiftModalOpen) setStartShiftModalOpen(false);
       else if (s.endShiftModalOpen) setEndShiftModalOpen(false);
       else if (s.paymentModalOpen) setPaymentModalOpen(false);
       else if (s.cartModalOpen) setCartModalOpen(false);
       else if (s.expandedItemId) setExpandedItemId(null);
       else if (s.thumbArcOpen) setThumbArcOpen(false);
-      else if (s.selectedDetailOrder) setSelectedDetailOrder(null);
+      else if (s.selectedDetailOrder) {
+        setIsEditingDetailOrder(false);
+        setSelectedDetailOrder(null);
+      }
       else if (s.posView === 'menu') setPosView('tables');
     };
 
@@ -950,6 +976,137 @@ Nota: ${shiftEndNotes || 'Tiada'}
     }
   };
 
+  // 7. MINTA PIN PENGURUS UNTUK UBAH / BATAL (VOID) PESANAN
+  const requestManagerAction = (type: 'edit_items' | 'void_order', order: Order) => {
+    setPendingPinAction({ type, order });
+    setManagerPinInput('');
+    setManagerPinError('');
+    setManagerPinModalOpen(true);
+  };
+
+  const handleVoidOrder = async (orderToVoid: Order) => {
+    setIsSavingOrderEdit(true);
+    try {
+      await fetch(`/api/orders/${orderToVoid.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'cancelled',
+          isPaid: false,
+        }),
+      });
+
+      setLiveOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderToVoid.id ? { ...o, status: 'cancelled', isPaid: false } : o
+        )
+      );
+
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('nipah_kds_channel');
+          bc.postMessage({ type: 'NEW_ORDER', order: { ...orderToVoid, status: 'cancelled' } });
+          bc.close();
+        }
+      } catch {}
+
+      setIsEditingDetailOrder(false);
+      setSelectedDetailOrder(null);
+      showToast(`🚫 Pesanan ${orderToVoid.orderNumber} telah dibatalkan (Void)!`);
+    } catch (e) {
+      showToast('❌ Gagal membatalkan pesanan');
+    } finally {
+      setIsSavingOrderEdit(false);
+    }
+  };
+
+  const handleSaveEditedOrderItems = async () => {
+    if (!selectedDetailOrder) return;
+    if (editingDetailItems.length === 0) {
+      await handleVoidOrder(selectedDetailOrder);
+      return;
+    }
+
+    setIsSavingOrderEdit(true);
+    try {
+      const newSubtotal = editingDetailItems.reduce(
+        (acc, it) => acc + Number(it.price) * Number(it.quantity),
+        0
+      );
+      const newStationStatus = {
+        grill: editingDetailItems.some((i) => i.station === 'grill') ? 'pending' : 'done',
+        wok: editingDetailItems.some((i) => i.station === 'wok') ? 'pending' : 'done',
+        prep_bar: editingDetailItems.some((i) => i.station === 'prep_bar') ? 'pending' : 'done',
+      } as Order['stationStatus'];
+
+      const updatedStatus =
+        selectedDetailOrder.status === 'completed' ? 'completed' : 'cooking';
+
+      await fetch(`/api/orders/${selectedDetailOrder.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: editingDetailItems,
+          subtotal: newSubtotal,
+          total: newSubtotal,
+          stationStatus: newStationStatus,
+          status: updatedStatus,
+        }),
+      });
+
+      const updatedOrder: Order = {
+        ...selectedDetailOrder,
+        items: editingDetailItems,
+        subtotal: newSubtotal,
+        total: newSubtotal,
+        stationStatus: newStationStatus,
+        status: updatedStatus,
+      };
+
+      setLiveOrders((prev) =>
+        prev.map((o) => (o.id === selectedDetailOrder.id ? updatedOrder : o))
+      );
+      setSelectedDetailOrder(updatedOrder);
+      setIsEditingDetailOrder(false);
+
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('nipah_kds_channel');
+          bc.postMessage({ type: 'NEW_ORDER', order: updatedOrder });
+          bc.close();
+        }
+      } catch {}
+
+      showToast(`✏️ Pesanan ${selectedDetailOrder.orderNumber} dikemas kini!`);
+    } catch (e) {
+      showToast('❌ Gagal mengemas kini pesanan');
+    } finally {
+      setIsSavingOrderEdit(false);
+    }
+  };
+
+  const handleVerifyManagerPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!EXECUTIVE_PINS.includes(managerPinInput.trim())) {
+      setManagerPinError('PIN Pengurus tidak sah (cuba: 1990)');
+      return;
+    }
+
+    const action = pendingPinAction;
+    setManagerPinModalOpen(false);
+    setPendingPinAction(null);
+    setManagerPinInput('');
+    setManagerPinError('');
+
+    if (!action) return;
+    if (action.type === 'edit_items') {
+      setEditingDetailItems(action.order.items.map((it) => ({ ...it })));
+      setIsEditingDetailOrder(true);
+    } else if (action.type === 'void_order') {
+      await handleVoidOrder(action.order);
+    }
+  };
+
   const currentCategoryObj = categories.find((c) => c.id === selectedCategory) || categories[0];
 
   return (
@@ -1216,6 +1373,26 @@ Nota: ${shiftEndNotes || 'Tiada'}
             );
           })()}
 
+          {/* Butang Akses Semula Bil Selesai (Untuk Ubah / Void Selepas Settle) */}
+          {(() => {
+            const settledCount = liveOrders.filter(
+              (o) => o.isPaid && o.status !== 'cancelled'
+            ).length;
+            if (settledCount === 0) return null;
+            return (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCompletedOrdersModalOpen(true)}
+                  className="px-4 py-2 rounded-full neu-btn text-xs font-bold text-stone-300 hover:text-white flex items-center gap-2 active:scale-95 transition-all cursor-pointer border border-stone-800"
+                >
+                  <Receipt className="w-3.5 h-3.5 text-orange-400" />
+                  <span>Semak / Ubah Bil Selesai ({settledCount})</span>
+                </button>
+              </div>
+            );
+          })()}
+
           {/* FLOATING ACTION BUTTON DI BUCU BAWAH KANAN (Morph Jadi +Bungkus) */}
           {/* Sembunyikan bila kotak perincian meja/bungkus terbuka supaya tidak bertindih */}
           {!selectedDetailOrder && (
@@ -1281,25 +1458,56 @@ Nota: ${shiftEndNotes || 'Tiada'}
                     </div>
                   </div>
 
-                  <button 
-                    type="button"
-                    onClick={() => setSelectedDetailOrder(null)} 
-                    className="p-1.5 rounded-full neu-btn text-stone-400 hover:text-white flex items-center gap-1 active:scale-90"
-                    title="Tutup Perincian"
-                  >
-                    <ChevronDown className="w-4 h-4 text-orange-400" />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {!isEditingDetailOrder && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => requestManagerAction('edit_items', selectedDetailOrder)}
+                          className="px-2.5 py-1.5 rounded-full neu-btn text-amber-400 hover:text-white text-[11px] font-bold flex items-center gap-1 active:scale-95 cursor-pointer"
+                          title="Ubahsuai item (Perlukan PIN Pengurus)"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Ubah</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => requestManagerAction('void_order', selectedDetailOrder)}
+                          className="px-2.5 py-1.5 rounded-full neu-btn text-rose-400 hover:text-rose-300 text-[11px] font-bold flex items-center gap-1 active:scale-95 cursor-pointer"
+                          title="Batalkan pesanan / Void (Perlukan PIN Pengurus)"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Void</span>
+                        </button>
+                      </>
+                    )}
+                    <button 
+                      type="button"
+                      onClick={() => {
+                        setIsEditingDetailOrder(false);
+                        setSelectedDetailOrder(null);
+                      }} 
+                      className="p-1.5 rounded-full neu-btn text-stone-400 hover:text-white flex items-center gap-1 active:scale-90"
+                      title="Tutup Perincian"
+                    >
+                      <ChevronDown className="w-4 h-4 text-orange-400" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Senarai Makanan yang Dipesan */}
                 <div className="text-xs font-bold text-stone-400 flex items-center justify-between px-1">
-                  <span>Item Dipesan ({selectedDetailOrder.items.reduce((a, b) => a + b.quantity, 0)} item):</span>
+                  <span>
+                    {isEditingDetailOrder
+                      ? 'Mod Ubahsuai (PIN Pengurus Disahkan):'
+                      : `Item Dipesan (${selectedDetailOrder.items.reduce((a, b) => a + b.quantity, 0)} item):`}
+                  </span>
                 </div>
 
                 <div className="max-h-36 sm:max-h-44 overflow-y-auto space-y-2 pr-0.5 flex-1 min-h-0">
-                  {selectedDetailOrder.items.map((item, idx) => (
-                    <div key={idx} className="neu-inset-sm p-2.5 rounded-2xl flex items-center justify-between text-xs">
-                      <div className="min-w-0 pr-2">
+                  {(isEditingDetailOrder ? editingDetailItems : selectedDetailOrder.items).map((item, idx) => (
+                    <div key={idx} className="neu-inset-sm p-2.5 rounded-2xl flex items-center justify-between text-xs gap-2">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <span className="font-black text-orange-400">{item.quantity}x</span>
                           <span className="font-bold text-white truncate">{item.name}</span>
@@ -1313,22 +1521,102 @@ Nota: ${shiftEndNotes || 'Tiada'}
                           RM {item.price.toFixed(2)} seunit {item.station ? `• ${getStationLabel(item.station)}` : ''}
                         </span>
                       </div>
-                      <div className="font-mono font-black text-xs text-white shrink-0">
-                        RM {(item.price * item.quantity).toFixed(2)}
-                      </div>
+
+                      {isEditingDetailOrder ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingDetailItems((prev) =>
+                                prev
+                                  .map((it, i) =>
+                                    i === idx ? { ...it, quantity: it.quantity - 1 } : it
+                                  )
+                                  .filter((it) => it.quantity > 0)
+                              );
+                            }}
+                            className="w-7 h-7 rounded-lg neu-btn flex items-center justify-center text-stone-200 active:scale-90"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="font-mono font-black text-xs w-6 text-center text-white">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingDetailItems((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, quantity: it.quantity + 1 } : it
+                                )
+                              );
+                            }}
+                            className="w-7 h-7 rounded-lg neu-btn-primary flex items-center justify-center text-white active:scale-90"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingDetailItems((prev) => prev.filter((_, i) => i !== idx));
+                            }}
+                            className="w-7 h-7 rounded-lg neu-btn text-rose-400 flex items-center justify-center ml-0.5 active:scale-90"
+                            title="Padam item"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="font-mono font-black text-xs text-white shrink-0">
+                          RM {(item.price * item.quantity).toFixed(2)}
+                        </div>
+                      )}
                     </div>
                   ))}
+                  {isEditingDetailOrder && editingDetailItems.length === 0 && (
+                    <div className="text-center py-4 text-xs text-rose-400 font-bold">
+                      Semua item dipadam. Tekan Simpan untuk batalkan (Void) pesanan ini.
+                    </div>
+                  )}
                 </div>
 
                 {/* Jumlah Keseluruhan Pesanan */}
                 <div className="pt-2 border-t border-stone-800/80 flex justify-between items-center text-xs font-black">
                   <span className="text-stone-300">Jumlah Keseluruhan Bil:</span>
                   <span className="font-mono text-base sm:text-lg text-emerald-400">
-                    RM {selectedDetailOrder.total.toFixed(2)}
+                    RM{' '}
+                    {(isEditingDetailOrder
+                      ? editingDetailItems.reduce((acc, it) => acc + it.price * it.quantity, 0)
+                      : selectedDetailOrder.total
+                    ).toFixed(2)}
                   </span>
                 </div>
 
-                {/* Dua Pilihan Tindakan: Bayar ATAU Tambah Order (Master–Detail) */}
+                {/* Tindakan: Simpan Ubahsuai ATAU Bayar / Tambah Order */}
+                {isEditingDetailOrder ? (
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingDetailOrder(false)}
+                      disabled={isSavingOrderEdit}
+                      className="py-3 rounded-2xl neu-btn font-black text-xs sm:text-sm text-stone-300 active:scale-95"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveEditedOrderItems}
+                      disabled={isSavingOrderEdit}
+                      className="py-3 rounded-2xl neu-btn-emerald font-black text-xs sm:text-sm text-white shadow-neu-green active:scale-95 border border-emerald-400/40"
+                    >
+                      {isSavingOrderEdit
+                        ? 'Menyimpan...'
+                        : editingDetailItems.length === 0
+                        ? 'Sahkan Void Order'
+                        : 'Simpan & Hantar Dapur'}
+                    </button>
+                  </div>
+                ) : (
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
                   {/* Butang 1: Bayar (atau Selesai jika dah bayar) */}
                   {!selectedDetailOrder.isPaid ? (
@@ -1384,6 +1672,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
                     <span>Tambah Order</span>
                   </button>
                 </div>
+                )}
               </div>
             </div>
             </div>
@@ -1799,6 +2088,26 @@ Nota: ${shiftEndNotes || 'Tiada'}
                     </button>
                   </div>
                 </div>
+              </div>
+            );
+          })()}
+
+          {/* Butang Akses Semula Bil Selesai (Untuk Ubah / Void Selepas Settle) */}
+          {(() => {
+            const settledCount = liveOrders.filter(
+              (o) => o.isPaid && o.status !== 'cancelled'
+            ).length;
+            if (settledCount === 0) return null;
+            return (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCompletedOrdersModalOpen(true)}
+                  className="px-4 py-2 rounded-full neu-btn text-xs font-bold text-stone-300 hover:text-white flex items-center gap-2 active:scale-95 transition-all cursor-pointer border border-stone-800"
+                >
+                  <Receipt className="w-3.5 h-3.5 text-orange-400" />
+                  <span>Semak / Ubah Bil Selesai ({settledCount})</span>
+                </button>
               </div>
             );
           })()}
@@ -2671,6 +2980,162 @@ Nota: ${shiftEndNotes || 'Tiada'}
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL BIL SELESAI (UNTUK SEMAK / UBAH / VOID SELEPAS BAYAR) */}
+      {/* ======================================================== */}
+      {completedOrdersModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 animate-fadeIn">
+          <div className="fixed inset-0 -z-10" onClick={() => setCompletedOrdersModalOpen(false)} />
+          <div className="w-full max-w-xl rounded-3xl p-4 sm:p-5 max-h-[85vh] flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311] text-stone-100 animate-fadeIn relative">
+            <div className="flex items-center justify-between pb-2 border-b border-stone-800/80 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white shadow-neu-orange shrink-0">
+                  <Receipt className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-sm text-white">
+                    Bil Selesai / Lunas
+                  </h3>
+                  <span className="text-xs text-stone-400">
+                    Ketik bil untuk ubah item atau batalkan (PIN Pengurus)
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompletedOrdersModalOpen(false)}
+                className="p-1.5 rounded-full neu-btn text-stone-400 hover:text-white text-xs flex items-center gap-1 shrink-0"
+                title="Tutup"
+              >
+                <ChevronDown className="w-4 h-4 text-orange-400" />
+              </button>
+            </div>
+
+            <div className="space-y-2 overflow-y-auto pr-1 max-h-[60vh] text-xs">
+              {liveOrders
+                .filter((o) => o.isPaid && o.status !== 'cancelled')
+                .map((ord) => (
+                  <div
+                    key={ord.id}
+                    onClick={() => {
+                      setCompletedOrdersModalOpen(false);
+                      setIsEditingDetailOrder(false);
+                      setSelectedDetailOrder(ord);
+                    }}
+                    className="p-3 rounded-2xl neu-inset-sm flex items-center justify-between gap-2 cursor-pointer hover:border-orange-500/50 border border-stone-800/60 active:scale-[0.99] transition-all"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-black text-orange-400">
+                          {ord.orderNumber}
+                        </span>
+                        <span className="font-bold text-white truncate">
+                          {ord.type === 'dine_in'
+                            ? `Meja ${ord.tableNumber}`
+                            : ord.customerName || 'Bungkus'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-stone-400 mt-0.5 font-mono">
+                        {ord.items.reduce((a, b) => a + b.quantity, 0)} item • {ord.paymentMethod.toUpperCase()} • {ord.createdAt}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono font-black text-emerald-400 text-sm">
+                        RM {ord.total.toFixed(2)}
+                      </div>
+                      <span className="text-[10px] text-amber-300 font-bold">
+                        Ketik untuk Ubah / Void
+                      </span>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL PIN PENGURUS (UNTUK UBAH / VOID PESANAN)           */}
+      {/* ======================================================== */}
+      {managerPinModalOpen && pendingPinAction && (
+        <div className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 animate-fadeIn">
+          <div className="fixed inset-0 -z-10" onClick={() => setManagerPinModalOpen(false)} />
+          <form
+            onSubmit={handleVerifyManagerPin}
+            className="w-full max-w-sm rounded-3xl p-4 sm:p-5 flex flex-col space-y-3.5 shadow-2xl border border-orange-500/80 bg-[#161311] text-stone-100 animate-fadeIn relative"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-stone-800/80">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white shadow-neu-orange shrink-0">
+                  <Lock className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-sm text-white">
+                    {pendingPinAction.type === 'void_order'
+                      ? 'Pengesahan Void Pesanan'
+                      : 'Pengesahan Ubah Pesanan'}
+                  </h3>
+                  <span className="text-[11px] text-stone-400 font-mono">
+                    {pendingPinAction.order.orderNumber}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setManagerPinModalOpen(false)}
+                className="p-1.5 rounded-full neu-btn text-stone-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <label className="text-stone-300 font-bold block">
+                Masukkan PIN Pengurus (4-Digit):
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                autoFocus
+                value={managerPinInput}
+                onChange={(e) => {
+                  setManagerPinInput(e.target.value);
+                  setManagerPinError('');
+                }}
+                placeholder="••••"
+                className="w-full px-4 py-3 rounded-2xl neu-inset-sm bg-transparent text-center font-mono text-2xl tracking-[0.5em] text-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+              />
+              {managerPinError && (
+                <p className="text-rose-400 text-xs font-bold text-center">
+                  {managerPinError}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setManagerPinModalOpen(false)}
+                className="py-3 rounded-2xl neu-btn font-bold text-xs text-stone-300 active:scale-95"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className={`py-3 rounded-2xl font-black text-xs text-white active:scale-95 shadow-md ${
+                  pendingPinAction.type === 'void_order'
+                    ? 'bg-rose-600 hover:bg-rose-500'
+                    : 'neu-btn-primary shadow-neu-orange'
+                }`}
+              >
+                {pendingPinAction.type === 'void_order' ? 'Sahkan Void' : 'Sahkan PIN'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
