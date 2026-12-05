@@ -1167,13 +1167,13 @@ Nota: ${shiftEndNotes || 'Tiada'}
                     <span className="text-stone-300 font-bold hidden xs:inline sm:inline text-[11px] sm:text-xs">Makan</span>
                   </div>
 
-                  {liveOrders.filter(o => o.type === 'takeaway' && (!o.isPaid || (o.status !== 'completed' && o.status !== 'cancelled'))).length > 0 && (
+                  {liveOrders.filter(o => o.type === 'takeaway' && o.status !== 'cancelled' && (!o.isPaid || o.status !== 'completed')).length > 0 && (
                     <>
                       <span className="w-0.5 h-3.5 rounded-full bg-stone-700/60 shrink-0" />
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span className="text-xs sm:text-sm">🛍️</span>
                         <span className="text-orange-400 font-mono">
-                          {liveOrders.filter(o => o.type === 'takeaway' && (!o.isPaid || (o.status !== 'completed' && o.status !== 'cancelled'))).length}
+                          {liveOrders.filter(o => o.type === 'takeaway' && o.status !== 'cancelled' && (!o.isPaid || o.status !== 'completed')).length}
                         </span>
                         <span className="text-stone-300 font-bold hidden sm:inline text-[11px] sm:text-xs">Bungkus</span>
                       </div>
@@ -1297,7 +1297,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
           {/* Senarai Pesanan Bungkus Aktif di Bawah Meja (Sesuai Rujukan Gambar) */}
           {(() => {
             const activeTakeaways = liveOrders.filter(
-              (o) => o.type === 'takeaway' && (!o.isPaid || (o.status !== 'completed' && o.status !== 'cancelled'))
+              (o) => o.type === 'takeaway' && o.status !== 'cancelled' && (!o.isPaid || o.status !== 'completed')
             );
 
             if (activeTakeaways.length === 0) return null;
