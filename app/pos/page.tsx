@@ -477,6 +477,69 @@ Nota: ${shiftEndNotes || 'Tiada'}
     return () => clearInterval(interval);
   }, [fetchOrders, fetchMenuData, fetchShifts]);
 
+  // Kawalan Butang Back (Android/Browser): Tutup lapisan UI satu persatu
+  const backGuardActiveRef = useRef(false);
+  const uiLayerRef = useRef({
+    shiftHistoryModalOpen: false,
+    startShiftModalOpen: false,
+    endShiftModalOpen: false,
+    paymentModalOpen: false,
+    cartModalOpen: false,
+    expandedItemId: null as string | null,
+    thumbArcOpen: false,
+    selectedDetailOrder: null as Order | null,
+    posView: 'tables' as 'tables' | 'menu',
+  });
+
+  uiLayerRef.current = {
+    shiftHistoryModalOpen,
+    startShiftModalOpen,
+    endShiftModalOpen,
+    paymentModalOpen,
+    cartModalOpen,
+    expandedItemId,
+    thumbArcOpen,
+    selectedDetailOrder,
+    posView,
+  };
+
+  const hasOpenUiLayer =
+    shiftHistoryModalOpen ||
+    startShiftModalOpen ||
+    endShiftModalOpen ||
+    paymentModalOpen ||
+    cartModalOpen ||
+    Boolean(expandedItemId) ||
+    thumbArcOpen ||
+    Boolean(selectedDetailOrder) ||
+    posView === 'menu';
+
+  useEffect(() => {
+    if (hasOpenUiLayer && !backGuardActiveRef.current) {
+      window.history.pushState({ posBackGuard: true }, '');
+      backGuardActiveRef.current = true;
+    }
+  }, [hasOpenUiLayer]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      backGuardActiveRef.current = false;
+      const s = uiLayerRef.current;
+      if (s.shiftHistoryModalOpen) setShiftHistoryModalOpen(false);
+      else if (s.startShiftModalOpen) setStartShiftModalOpen(false);
+      else if (s.endShiftModalOpen) setEndShiftModalOpen(false);
+      else if (s.paymentModalOpen) setPaymentModalOpen(false);
+      else if (s.cartModalOpen) setCartModalOpen(false);
+      else if (s.expandedItemId) setExpandedItemId(null);
+      else if (s.thumbArcOpen) setThumbArcOpen(false);
+      else if (s.selectedDetailOrder) setSelectedDetailOrder(null);
+      else if (s.posView === 'menu') setPosView('tables');
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   // Semak pesanan aktif semasa:
   // - Bagi 'dine_in': Semak meja semasa
   // - Bagi 'takeaway': Hanya aktif jika pengguna memilih pesanan bungkus sedia ada untuk 'Tambah Menu'
@@ -1408,8 +1471,8 @@ Nota: ${shiftEndNotes || 'Tiada'}
             )}
           </div>
 
-          {/* Senarai Menu dengan Master–Detail Split Pane */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
+          {/* Senarai Menu dengan Master–Detail Split Pane (Baris Padat) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 sm:gap-2.5">
             {filteredMenu.map((item) => {
               const isSelected = expandedItemId === item.id;
               const displayIcon = getItemDisplayIcon(item);
@@ -1420,30 +1483,35 @@ Nota: ${shiftEndNotes || 'Tiada'}
                 <div
                   key={item.id}
                   onClick={() => toggleItemAccordion(item)}
-                  className={`neu-card p-3 sm:p-3.5 rounded-2xl transition-all duration-200 select-none cursor-pointer flex items-center justify-between gap-3 active:scale-[0.98] ${
+                  className={`neu-card p-2 sm:p-2.5 rounded-xl transition-all duration-200 select-none cursor-pointer flex items-center justify-between gap-2.5 active:scale-[0.98] ${
                     isSelected
-                      ? 'border-2 border-orange-500 ring-4 ring-orange-500/40 shadow-[0_0_20px_rgba(249,115,22,0.5)] scale-[1.02] bg-gradient-to-br from-[#2a1d13] to-[#1e1510]'
+                      ? 'border-2 border-orange-500 ring-2 ring-orange-500/40 shadow-[0_0_16px_rgba(249,115,22,0.45)] bg-gradient-to-br from-[#2a1d13] to-[#1e1510]'
                       : totalInCart > 0
                       ? 'border border-orange-500/50 shadow-neu-flat hover:shadow-neu-flat-lg'
                       : 'border border-stone-800/40 shadow-neu-flat hover:shadow-neu-flat-lg hover:border-orange-500/30'
                   }`}
                 >
-                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    {/* Kotak Ikon Sunken Neumorphic */}
-                    <div className="w-14 h-14 rounded-2xl neu-inset flex items-center justify-center text-3xl shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    {/* Kotak Ikon Sunken Neumorphic Padat */}
+                    <div className="w-10 h-10 rounded-xl neu-inset flex items-center justify-center text-xl shrink-0">
                       <span className="filter drop-shadow">{displayIcon.emoji}</span>
                     </div>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className={`font-black text-xl sm:text-2xl tracking-tight truncate ${isSelected ? 'text-orange-400' : 'text-white'}`}>
+                        <h3 className={`font-bold text-sm sm:text-base tracking-tight truncate ${isSelected ? 'text-orange-400' : 'text-white'}`}>
                           {item.name}
                         </h3>
-                        {totalInCart > 0 && (
-                          <span className="text-xs font-black px-2.5 py-0.5 rounded-full neu-btn-primary text-white shadow-neu-orange shrink-0">
-                            {totalInCart}x
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[11px] font-mono text-stone-400">
+                            RM {item.price.toFixed(2)}
                           </span>
-                        )}
+                          {totalInCart > 0 && (
+                            <span className="text-[11px] font-black px-2 py-0.5 rounded-full neu-btn-primary text-white shadow-neu-orange">
+                              {totalInCart}x
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>

@@ -212,6 +212,7 @@ export default function RadialThumbArc({
     const targetRot = (FOCAL_ANGLE - BASE_ANGLE) - index * STEP;
     setRotation(targetRot);
     triggerHaptic(index);
+    setIsOpen(false);
   };
 
   const activeIndex = Math.max(
