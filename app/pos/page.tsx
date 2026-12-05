@@ -987,7 +987,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
   const handleVoidOrder = async (orderToVoid: Order) => {
     setIsSavingOrderEdit(true);
     try {
-      await fetch(`/api/orders/${orderToVoid.id}`, {
+      const res = await fetch(`/api/orders/${orderToVoid.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -995,6 +995,10 @@ Nota: ${shiftEndNotes || 'Tiada'}
           isPaid: false,
         }),
       });
+
+      if (!res.ok) {
+        throw new Error('Gagal kemas kini status void di pelayan');
+      }
 
       setLiveOrders((prev) =>
         prev.map((o) =>
@@ -1012,9 +1016,10 @@ Nota: ${shiftEndNotes || 'Tiada'}
 
       setIsEditingDetailOrder(false);
       setSelectedDetailOrder(null);
+      await fetchOrders();
       showToast(`🚫 Pesanan ${orderToVoid.orderNumber} telah dibatalkan (Void)!`);
     } catch (e) {
-      showToast('❌ Gagal membatalkan pesanan');
+      showToast('❌ Gagal membatalkan pesanan. Sila cuba lagi.');
     } finally {
       setIsSavingOrderEdit(false);
     }
@@ -1042,7 +1047,7 @@ Nota: ${shiftEndNotes || 'Tiada'}
       const updatedStatus =
         selectedDetailOrder.status === 'completed' ? 'completed' : 'cooking';
 
-      await fetch(`/api/orders/${selectedDetailOrder.id}`, {
+      const res = await fetch(`/api/orders/${selectedDetailOrder.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1053,6 +1058,10 @@ Nota: ${shiftEndNotes || 'Tiada'}
           status: updatedStatus,
         }),
       });
+
+      if (!res.ok) {
+        throw new Error('Gagal simpan ubahsuai');
+      }
 
       const updatedOrder: Order = {
         ...selectedDetailOrder,

@@ -468,25 +468,33 @@ export async function updateDbOrderDetails(
   if (!sql) return true;
 
   try {
+    await initDatabase();
     const completedAt = updates.isPaid || updates.status === 'completed' ? new Date().toISOString() : null;
+    const statusVal = updates.status ?? null;
+    const isPaidVal = updates.isPaid !== undefined ? updates.isPaid : null;
+    const paymentMethodVal = updates.paymentMethod ?? null;
+    const subtotalVal = updates.subtotal !== undefined ? updates.subtotal : null;
+    const totalVal = updates.total !== undefined ? updates.total : null;
+    const itemsJson = updates.items !== undefined ? JSON.stringify(updates.items) : null;
+    const stationStatusJson = updates.stationStatus !== undefined ? JSON.stringify(updates.stationStatus) : null;
 
     await sql`
       UPDATE orders
       SET 
-        status = COALESCE(${updates.status || null}, status),
-        is_paid = COALESCE(${updates.isPaid !== undefined ? updates.isPaid : null}, is_paid),
-        payment_method = COALESCE(${updates.paymentMethod || null}, payment_method),
-        subtotal = COALESCE(${updates.subtotal !== undefined ? updates.subtotal : null}, subtotal),
-        total = COALESCE(${updates.total !== undefined ? updates.total : null}, total),
-        items = COALESCE(${updates.items ? JSON.stringify(updates.items) : null}::jsonb, items),
-        station_status = COALESCE(${updates.stationStatus ? JSON.stringify(updates.stationStatus) : null}::jsonb, station_status),
+        status = COALESCE(${statusVal}, status),
+        is_paid = COALESCE(${isPaidVal}, is_paid),
+        payment_method = COALESCE(${paymentMethodVal}, payment_method),
+        subtotal = COALESCE(${subtotalVal}, subtotal),
+        total = COALESCE(${totalVal}, total),
+        items = COALESCE(${itemsJson}::jsonb, items),
+        station_status = COALESCE(${stationStatusJson}::jsonb, station_status),
         completed_at = COALESCE(${completedAt}, completed_at)
       WHERE id = ${orderId};
     `;
     return true;
   } catch (err) {
-    console.warn('Failed to update order details in Neon:', err);
-    return true; // memory fallback succeeds
+    console.error('Failed to update order details in Neon:', err);
+    throw err;
   }
 }
 
