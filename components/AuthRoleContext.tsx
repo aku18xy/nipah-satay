@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 
 export type UserRole = 'executive' | 'cashier' | 'kitchen' | 'production';
 
@@ -20,7 +21,7 @@ export const ROLES_CONFIG: Record<UserRole, RoleConfig> = {
     label: 'Pengurus / Eksekutif',
     shortLabel: 'Eksekutif',
     icon: '👑',
-    description: 'Akses penuh semua modul termasuk Halaman Utama, Laporan Eksekutif, Kos Sulit & Z-Report.',
+    description: 'Akses penuh semua modul termasuk Halaman Utama, Laporan & Z-Report.',
     allowedRoutes: ['/', '/pos', '/pos/backoffice', '/backoffice', '/kitchen', '/production', '/wholesale', '/reports', '/menu'],
     requiresPin: true,
   },
@@ -31,7 +32,7 @@ export const ROLES_CONFIG: Record<UserRole, RoleConfig> = {
     icon: '💳',
     description: 'Akses ke POS Kaunter, Pesanan Meja, Status Dapur & Borong.',
     allowedRoutes: ['/pos', '/pos/backoffice', '/backoffice', '/kitchen', '/wholesale', '/menu'],
-    requiresPin: false,
+    requiresPin: true,
   },
   kitchen: {
     id: 'kitchen',
@@ -40,7 +41,7 @@ export const ROLES_CONFIG: Record<UserRole, RoleConfig> = {
     icon: '🔥',
     description: 'Akses terus ke Dapur Pintar KDS untuk giliran bakar sate & pesanan kuali.',
     allowedRoutes: ['/kitchen', '/menu'],
-    requiresPin: false,
+    requiresPin: true,
   },
   production: {
     id: 'production',
@@ -49,12 +50,26 @@ export const ROLES_CONFIG: Record<UserRole, RoleConfig> = {
     icon: '🏭',
     description: 'Akses ke rekod timbangan daging, hasil trimming, dan upah pencucuk sate.',
     allowedRoutes: ['/production', '/wholesale', '/menu'],
-    requiresPin: false,
+    requiresPin: true,
   },
 };
 
-// Default PIN for Executive access (Year founded 1990 or fallback 1234)
+// PIN keselamatan mengikut peranan
 export const EXECUTIVE_PINS = ['1990', '1234'];
+
+export const ROLE_PINS: Record<UserRole, string[]> = {
+  executive: EXECUTIVE_PINS,
+  cashier: ['1111'],
+  kitchen: ['2222'],
+  production: ['3333'],
+};
+
+export const PUBLIC_ROUTES = ['/menu'];
+
+export function isPublicRoute(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return PUBLIC_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+}
 
 interface AuthRoleContextType {
   role: UserRole | null;
@@ -71,7 +86,7 @@ const AuthRoleContext = createContext<AuthRoleContextType>({
   role: null,
   roleConfig: null,
   isInitialized: false,
-  canAccess: () => true,
+  canAccess: () => false,
   loginAsRole: () => ({ success: false }),
   logout: () => {},
   showAuthModal: false,
@@ -81,27 +96,28 @@ const AuthRoleContext = createContext<AuthRoleContextType>({
 export const AUTH_STORAGE_KEY = 'nipah_satay_user_role';
 
 export function AuthRoleProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [role, setRole] = useState<UserRole | null>(null);
   const [isInitialized, setIsInitialized] = useState<boolean>(false);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
 
-  // Initialize role from localStorage on client startup
+  // Semak sesi login daripada localStorage
   useEffect(() => {
     try {
       const savedRole = localStorage.getItem(AUTH_STORAGE_KEY) as UserRole | null;
       if (savedRole && ROLES_CONFIG[savedRole]) {
         setRole(savedRole);
-      } else {
-        // If no role saved, prompt for role selection during initialization
+      } else if (!isPublicRoute(pathname)) {
         setShowAuthModal(true);
       }
     } catch {
-      // In case localStorage is blocked/unavailable
-      setShowAuthModal(true);
+      if (!isPublicRoute(pathname)) {
+        setShowAuthModal(true);
+      }
     } finally {
       setIsInitialized(true);
     }
-  }, []);
+  }, [pathname]);
 
   const loginAsRole = (selectedRole: UserRole, pin?: string): { success: boolean; error?: string } => {
     const targetConfig = ROLES_CONFIG[selectedRole];
@@ -109,9 +125,10 @@ export function AuthRoleProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: 'Peranan tidak sah.' };
     }
 
+    const validPins = ROLE_PINS[selectedRole] || [];
     if (targetConfig.requiresPin) {
-      if (!pin || !EXECUTIVE_PINS.includes(pin.trim())) {
-        return { success: false, error: 'PIN Eksekutif tidak sah (Sila guna PIN 1990).' };
+      if (!pin || !validPins.includes(pin.trim())) {
+        return { success: false, error: `PIN ${targetConfig.shortLabel} tidak sah. Sila cuba lagi.` };
       }
     }
 
@@ -136,15 +153,13 @@ export function AuthRoleProvider({ children }: { children: React.ReactNode }) {
   };
 
   const canAccess = (route: string): boolean => {
-    // If not initialized yet, allow temporary render
+    if (isPublicRoute(route)) return true;
     if (!role) return false;
     const config = ROLES_CONFIG[role];
     if (!config) return false;
-    
-    // Executive has access to all routes
+
     if (role === 'executive') return true;
 
-    // Check exact or prefix route match
     return config.allowedRoutes.some((allowed) => {
       if (allowed === '/') return route === '/';
       return route.startsWith(allowed);

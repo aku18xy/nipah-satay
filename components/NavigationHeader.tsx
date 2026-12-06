@@ -116,7 +116,7 @@ export default function NavigationHeader() {
             >
               <span>{roleConfig ? roleConfig.icon : '👤'}</span>
               <span className="text-amber-300 font-bold">
-                {roleConfig ? roleConfig.shortLabel : 'Akses'}
+                {roleConfig ? roleConfig.shortLabel : 'Log Masuk'}
               </span>
             </button>
 
